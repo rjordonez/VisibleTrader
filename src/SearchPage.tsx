@@ -86,7 +86,8 @@ function SimilarTradersSection({ entitled, similarTraders, signupHref, loggedIn,
           </div>
           <div className="search-glass-overlay">
             <p className="search-glass-title">Unlock which top traders are moving with this wallet</p>
-            <a href={signupHref} className="search-glass-btn">Start 7-day free trial</a>
+            {/* <a href={signupHref} className="search-glass-btn">Start 7-day free trial</a> */}
+            <a href={signupHref} className="search-glass-btn">Get started</a>
           </div>
         </div>
       )}
@@ -241,7 +242,7 @@ export default function SearchPage() {
         )}
         <div className="search-header-links">
           {loggedIn === false && <a href={appUrl('/login')}>Log in</a>}
-          {loggedIn ? <a href={appUrl('/')}>Go to dashboard →</a> : <a href={appUrl('/signup')} className="search-glass-btn" style={{ padding: '0.5rem 1.1rem', fontSize: '0.8125rem' }}>First week $1</a>}
+          {loggedIn ? <a href={appUrl('/')}>Go to dashboard →</a> : <a href={appUrl('/signup')} className="search-glass-btn" style={{ padding: '0.5rem 1.1rem', fontSize: '0.8125rem' }}>{/* First week $1 */}Get started</a>}
         </div>
       </div>
 
@@ -367,7 +368,8 @@ export default function SearchPage() {
                       </div>
                       <div className="search-glass-overlay">
                         <p className="search-glass-title">Sign up to see {traderLabel(result.wallet, result.walletName)}'s full trade history</p>
-                        <a href={signupHref} className="search-glass-btn">Start 7-day free trial</a>
+                        {/* <a href={signupHref} className="search-glass-btn">Start 7-day free trial</a> */}
+            <a href={signupHref} className="search-glass-btn">Get started</a>
                       </div>
                     </div>
                   )}

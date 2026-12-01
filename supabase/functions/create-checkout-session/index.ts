@@ -4,7 +4,8 @@
 // pulling in the stripe SDK — one less dependency to worry about in Deno,
 // and the request shape here is simple enough not to need it.
 import { createClient } from 'jsr:@supabase/supabase-js@2'
-import { blockedBrandParams, checkoutLineItems, MONTHLY_INTRO_OFFER, threeDSTestParams } from './checkout.ts'
+// import { blockedBrandParams, checkoutLineItems, MONTHLY_INTRO_OFFER, threeDSTestParams } from './checkout.ts'
+import { blockedBrandParams, checkoutLineItems, MONTHLY_40_OFFER, threeDSTestParams } from './checkout.ts'
 import { chooseProvider, splitPercent, whopConfig, whopFetch } from '../_shared/whop.ts'
 import { checkoutDecision, stripeSubscriptionsFor } from './existing.ts'
 
@@ -24,6 +25,9 @@ Deno.serve(async (req) => {
     try {
       input = await req.json()
       lineItems = checkoutLineItems(input, {
+        // $40/month recurring price, no trial.
+        // Live price ID as the default (not a secret); the env var overrides it.
+        monthly40Price: Deno.env.get('STRIPE_PRICE_PRO_MONTHLY_40') || 'price_1UhiYYKH5ILbHctDXVAhDmJi',
         monthlyPrice: Deno.env.get('STRIPE_PRICE_PRO_MONTHLY'),
         introPrice: Deno.env.get('STRIPE_PRICE_PRO_INTRO_WEEK'),
         weeklyPrice: Deno.env.get('STRIPE_PRICE_PRO_WEEKLY'),
@@ -135,7 +139,8 @@ Deno.serve(async (req) => {
     // Test accounts listed here always get Whop, even at 0%, so the flow can
     // be tested end to end without routing any real customer.
     const forcedWhop = (Deno.env.get('WHOP_FORCE_USER_IDS') ?? '').split(',').map((s) => s.trim()).includes(user.id)
-    if (whop && (percent > 0 || forcedWhop) && input.offer === MONTHLY_INTRO_OFFER && !existing) {
+    // if (whop && (percent > 0 || forcedWhop) && input.offer === MONTHLY_INTRO_OFFER && !existing) {
+    if (whop && (percent > 0 || forcedWhop) && input.offer === MONTHLY_40_OFFER && !existing) {
       const { data: assigned, error: assignedError } = await serviceClient
         .from('checkout_assignments').select('provider').eq('user_id', user.id).maybeSingle()
       if (assignedError) throw assignedError
