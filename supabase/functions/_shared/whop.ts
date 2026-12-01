@@ -14,7 +14,11 @@ export type WhopConfig = {
 export function whopConfig(env: (name: string) => string | undefined): WhopConfig | null {
   const apiKey = env('WHOP_API_KEY')
   const accountId = env('WHOP_ACCOUNT_ID')
-  const planId = env('WHOP_PLAN_ID')
+  // Old plan: $1 first week, then monthly.
+  // const planId = env('WHOP_PLAN_ID')
+  // $40/month plan with no trial. Live plan ID as the default (not a
+  // secret), so Whop never goes unconfigured; the env var overrides it.
+  const planId = env('WHOP_PLAN_ID_40') || 'plan_maQLzFjp4xlMp'
   if (!apiKey || !accountId || !planId) return null
   return {
     baseUrl: env('WHOP_API_BASE') || 'https://api.whop.com/api/v1',
