@@ -82,7 +82,8 @@ export default function Hero() {
       {/* ── Trust bar ── */}
       <div className="hero-trust-bar">
         {[
-          '$1 First Week',
+          // '$1 First Week',
+          '$40/Month, Cancel Anytime',
           'Real Wallets, Real Trades',
           'Polymarket',
           'Sub-Second Signal Latency',

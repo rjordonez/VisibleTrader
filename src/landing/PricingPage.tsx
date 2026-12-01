@@ -14,9 +14,13 @@ const plans = [
   {
     name: 'Pro',
     badge: 'One win covers the month',
-    introPrice: '1' as string | undefined,
-    recurringPrice: '160' as string | undefined,
-    dayPrice: '5.33' as string | undefined,
+    // Old: $1 first week, then $160/month.
+    // introPrice: '1' as string | undefined,
+    // recurringPrice: '160' as string | undefined,
+    // dayPrice: '5.33' as string | undefined,
+    introPrice: undefined as string | undefined,
+    recurringPrice: '40' as string | undefined,
+    dayPrice: '1.33' as string | undefined,
     desc: 'Everything you need to follow real trading activity, live.',
     features: [
       { bold: 'Unlimited Live Ticker', rest: '' },
@@ -27,9 +31,11 @@ const plans = [
       { bold: 'Configurable roster size', rest: '& conviction tiers' },
       { bold: '24/7 live chat support', rest: '' },
     ],
-    cta: 'Start for $1',
+    // cta: 'Start for $1',
+    cta: 'Get started',
     href: appUrl('/signup'),
-    offer: 'pro_monthly_intro_v1',
+    // offer: 'pro_monthly_intro_v1',
+    offer: 'pro_monthly_40_v1',
     highlighted: true,
   },
 ]
@@ -144,11 +150,21 @@ export default function PricingPage() {
                   </div>
                 </div>
               ) : (
+                // Old no-intro layout showed the per-day price as the headline.
+                // <div className="pricing-price-block">
+                //   <div className="pricing-price-row">
+                //     <span className="pricing-day-price">${plan.dayPrice}</span>
+                //   </div>
+                //   <div className="pricing-day-label">per day, billed monthly</div>
+                // </div>
                 <div className="pricing-price-block">
                   <div className="pricing-price-row">
-                    <span className="pricing-day-price">${plan.dayPrice}</span>
+                    <span className="pricing-day-price">${plan.recurringPrice}</span>
                   </div>
-                  <div className="pricing-day-label">per day, billed monthly</div>
+                  <div className="pricing-day-label">per month, billed monthly</div>
+                  <div className="pricing-daily-equivalent">
+                    About ${plan.dayPrice}/day · based on a 30-day month
+                  </div>
                 </div>
               )}
 
@@ -218,13 +234,20 @@ export default function PricingPage() {
 
       {signedIn && <RedeemCode />}
 
-      <p className="pricing-fine">No contracts. Cancel anytime. Cancel during your first week to stop future billing; access ends immediately. Applicable tax is additional.</p>
+      {/* <p className="pricing-fine">No contracts. Cancel anytime. Cancel during your first week to stop future billing; access ends immediately. Applicable tax is additional.</p> */}
+      <p className="pricing-fine">No contracts. Cancel anytime to stop future billing. Applicable tax is additional.</p>
       {/* Recurring-charge authorization, kept off the plan card. Dispute
           evidence relies on it being on the page where checkout starts. */}
+      {/* Old $1-first-week authorization:
       <p className="pricing-consent">
         By subscribing, you allow VisibleTrader to charge your card ${plans[0].introPrice} today for your first week, then
         ${plans[0].recurringPrice} per month plus applicable tax starting 7 days later, until you cancel, in accordance
         with our <a href={marketingUrl('/terms')}>Terms of Service</a>. You can cancel anytime in Settings.
+      </p> */}
+      <p className="pricing-consent">
+        By subscribing, you allow VisibleTrader to charge your card ${plans[0].recurringPrice} plus applicable tax today
+        and every month after, until you cancel, in accordance with
+        our <a href={marketingUrl('/terms')}>Terms of Service</a>. You can cancel anytime in Settings.
       </p>
       <p className="pricing-consent">
         You can review important information about VisibleTrader in our{' '}
