@@ -188,8 +188,12 @@ Deno.serve(async (req) => {
     }
     for (const [key, value] of lineItems) params.set(key, value)
     for (const [key, value] of blockedBrandParams()) params.set(key, value)
-    // Off unless CHECKOUT_3DS_TEST=on, so deploying this changes nothing by itself.
-    for (const [key, value] of threeDSTestParams(user.id, Deno.env.get('CHECKOUT_3DS_TEST') === 'on')) {
+    // 3D Secure test is off (Dec 1, 2026): forcing 3DS cut completed checkouts
+    // from 53% to 42% (175 vs 162 sessions). Stripe still asks for 3DS when a
+    // bank requires it.
+    // // Off unless CHECKOUT_3DS_TEST=on, so deploying this changes nothing by itself.
+    // for (const [key, value] of threeDSTestParams(user.id, Deno.env.get('CHECKOUT_3DS_TEST') === 'on')) {
+    for (const [key, value] of threeDSTestParams(user.id, false)) {
       params.set(key, value)
     }
 
