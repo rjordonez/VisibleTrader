@@ -18,6 +18,8 @@ module.exports = {
         pathNot: [
           '(^|/)src/main\\.tsx$', // the actual entry point, loaded by index.html, not by an import
           '\\.d\\.ts$',
+          // $1-first-week countdown banner, kept but switched off while pricing is $40/month.
+          '(^|/)src/landing/components/PromoBanner\\.tsx$',
         ],
       },
       to: {},
