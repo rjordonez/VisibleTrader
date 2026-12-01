@@ -26,7 +26,8 @@ Deno.serve(async (req) => {
       input = await req.json()
       lineItems = checkoutLineItems(input, {
         // $40/month recurring price, no trial.
-        monthly40Price: Deno.env.get('STRIPE_PRICE_PRO_MONTHLY_40'),
+        // Live price ID as the default (not a secret); the env var overrides it.
+        monthly40Price: Deno.env.get('STRIPE_PRICE_PRO_MONTHLY_40') || 'price_1UhiYYKH5ILbHctDXVAhDmJi',
         monthlyPrice: Deno.env.get('STRIPE_PRICE_PRO_MONTHLY'),
         introPrice: Deno.env.get('STRIPE_PRICE_PRO_INTRO_WEEK'),
         weeklyPrice: Deno.env.get('STRIPE_PRICE_PRO_WEEKLY'),
