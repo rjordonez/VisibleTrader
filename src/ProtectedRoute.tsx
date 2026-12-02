@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import { supabase } from './lib/supabase'
+import { dashboardPath } from './lib/domains'
 import { SubscriptionGateContext } from './lib/subscriptionGate'
 import OnboardingPage from './OnboardingPage'
 
@@ -81,7 +82,7 @@ export default function ProtectedRoute({ children }: { children: React.ReactNode
   }
 
   if (status === 'anon') {
-    return <Navigate to="/login" replace />
+    return <Navigate to={dashboardPath('/login')} replace />
   }
 
   if (!onboardingDone) {
