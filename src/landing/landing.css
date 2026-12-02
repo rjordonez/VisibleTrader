@@ -2583,11 +2583,9 @@
   overflow: hidden;
   border-radius: 0 0 24px 24px;
 }
-/* object-position keeps the right side (the endpoint + "+$1,275" tag —
-   the actual point of the chart) in frame instead of the default center
-   crop, which was losing it off the right edge given how wide the source
-   image is relative to this now-square box. */
-.showcase-mock-chart img { width: 100%; height: 100%; display: block; object-fit: cover; object-position: right center; }
+.showcase-btc { color: inherit; text-decoration: none; }
+.showcase-btc:focus-visible { outline: 2px solid var(--accent-hover); outline-offset: 3px; }
+.showcase-mock-chart img { width: 100%; height: 100%; display: block; object-fit: contain; object-position: center bottom; }
 
 /* Onboarding mock — the hand image overlaps the bottom of the buttons
    (absolutely positioned, extending past the card's own bottom edge)
