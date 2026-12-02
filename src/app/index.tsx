@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, Suspense, lazy } from 'react'
 import { Routes, Route, Navigate, Link, useLocation, useNavigate, useParams } from 'react-router-dom'
-import { Newspaper, TrendingUp, Trophy, Bell, ChevronLeft, ChevronRight, ChevronDown, HelpCircle, CalendarDays, BarChart3, Menu, X, Sparkles, Settings } from 'lucide-react'
+import { Newspaper, TrendingUp, Trophy, Bell, ChevronLeft, ChevronRight, ChevronDown, HelpCircle, CalendarDays, BarChart3, Menu, X, Sparkles, Settings, Activity } from 'lucide-react'
 import { supabase, isProdDb } from '../lib/supabase'
 import { dashboardPath } from '../lib/domains'
 import { useSubscriptionGate } from '../lib/subscriptionGate'
@@ -26,6 +26,7 @@ const SettingsPage = lazy(() => import('./SettingsPage'))
 const RefundRequestPage = lazy(() => import('./RefundRequestPage'))
 const JournalPage = lazy(() => import('./JournalPage'))
 const ConnectionsPage = lazy(() => import('./connections/ConnectionsPage'))
+const BtcMarketPage = lazy(() => import('./btc/BtcMarketPage'))
 const AnalyzerPage = lazy(() => import('./analyzer/AnalyzerPage'))
 
 // Self-contained (own state/ref/outside-click handling) rather than driven
@@ -155,6 +156,7 @@ const navItems = [
   { id: 'analyzer',    label: 'AI Analyzer', path: '/analyzer',    Icon: Sparkles },
   { id: 'profits',     label: 'Profits',     path: '/',            Icon: TrendingUp },
   { id: 'feed',        label: 'Feed',        path: '/feed',        Icon: Newspaper },
+  { id: 'btc',         label: 'BTC 15m',     path: '/btc-15m',     Icon: Activity },
   { id: 'leaderboard', label: 'Leaderboard', path: '/leaderboard', Icon: Trophy },
 ]
 
@@ -367,6 +369,7 @@ export default function AppShell() {
                       (the bot's track record) and matches Profits leading the nav. */}
                   <Route index element={<ProfitsPage />} />
                   <Route path="feed" element={<HomePage alerts={alerts} />} />
+                  <Route path="btc-15m" element={<BtcMarketPage />} />
                   <Route path="analyzer" element={<AnalyzerPage />} />
                   {/* Signals was retired — its Expert Picks browser now lives on the Profits page. */}
                   <Route path="signals" element={<Navigate to={dashboardPath('/')} replace />} />
