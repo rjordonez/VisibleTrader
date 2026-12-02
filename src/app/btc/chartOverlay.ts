@@ -1,10 +1,9 @@
 import type { IChartApi, IPrimitivePaneRenderer, ISeriesApi, UTCTimestamp } from 'lightweight-charts'
 import type { StudyBar } from './studies'
 import type { MomentumBar } from './momentum'
-import { utc } from './format'
 import { WINDOW_MS, type Venue } from './marketData'
 
-const up = '#22c9db', down = '#fa5089'
+const up = '#29df62', down = '#ff4545'
 const fmt = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 })
 const font = '600 10px system-ui, sans-serif'
 type Market = { start: number; venue: Venue; line: number | null; interval: number }
@@ -60,7 +59,7 @@ function ribbonTexture(rising: boolean, trailBelow: boolean) {
   strip.height = 256
   const ctx = strip.getContext('2d')!
   const gradient = ctx.createLinearGradient(0, trailBelow ? 256 : 0, 0, trailBelow ? 0 : 256)
-  const rgb = rising ? '30,213,216' : '247,67,130'
+  const rgb = rising ? '36,221,93' : '255,64,63'
   for (const [offset, alpha] of [[0,.62],[.09,.43],[.28,.22],[.62,.065],[1,0]]) {
     gradient.addColorStop(offset, 'rgba(' + rgb + ',' + alpha + ')')
   }
@@ -115,7 +114,7 @@ function paintRibbon(c: CanvasRenderingContext2D, points: RibbonPoint[], rising:
   c.strokeStyle = color
   c.lineWidth = smooth ? 2.6 : 1.6
   if (smooth) {
-    c.shadowColor = rising ? 'rgba(34,201,219,.65)' : 'rgba(250,80,137,.65)'
+    c.shadowColor = rising ? 'rgba(39,223,94,.65)' : 'rgba(255,69,65,.65)'
     c.shadowBlur = 6
   }
   c.stroke(edge)
@@ -152,7 +151,7 @@ export function marketOverlay(chart: IChartApi, series: ISeriesApi<'Candlestick'
       traceEdge(area,reverse,'mid',smooth)
       area.closePath()
       c.save()
-      const rgb = direction ? '29,213,219' : '246,57,126'
+      const rgb = direction ? '32,220,84' : '253,54,54'
       if (foreground) {
         const tint = c.createLinearGradient(0,Math.min(...band.map(p=>Math.min(p.trail,p.mid))),0,Math.max(...band.map(p=>Math.max(p.trail,p.mid)))+.1)
         tint.addColorStop(0,'rgba('+rgb+',.94)')
@@ -162,7 +161,7 @@ export function marketOverlay(chart: IChartApi, series: ISeriesApi<'Candlestick'
         c.shadowColor = 'rgba('+rgb+',.48)'
         c.fill(area)
         c.shadowBlur = 0
-        c.strokeStyle = direction ? '#65e8e6' : '#ff79a5'
+        c.strokeStyle = direction ? '#74f888' : '#ff7772'
         c.lineCap = 'round'
         c.lineWidth = 1.5
         c.stroke(front)
@@ -219,20 +218,6 @@ export function marketOverlay(chart: IChartApi, series: ISeriesApi<'Candlestick'
     draw(target) {
       target.useMediaCoordinateSpace(({context: c, mediaSize: size}) => {
         c.save()
-        if (market) {
-          const left = x(market.start), right = x(market.start + WINDOW_MS)
-          if (left !== null && right !== null) {
-            const windowTint = c.createLinearGradient(left, 0, right, 0)
-            windowTint.addColorStop(0, 'rgba(130,157,196,.07)')
-            windowTint.addColorStop(1, 'rgba(130,157,196,.015)')
-            c.fillStyle = windowTint
-            c.fillRect(left, 0, right-left, size.height)
-            c.setLineDash([3,4])
-            c.strokeStyle = '#506074'
-            c.beginPath(); c.moveTo(left,0); c.lineTo(left,size.height); c.stroke()
-            c.setLineDash([])
-          }
-        }
         const step = (market?.interval ?? 1) * 60_000
         drawMomentum(c,size.width,size.height,step,false)
         let run: RibbonPoint[] = []
@@ -281,15 +266,15 @@ export function marketOverlay(chart: IChartApi, series: ISeriesApi<'Candlestick'
           const top = Math.max(3,Math.min(size.height-h-3,buy ? ty+10 : ty-h-10))
           if (placed.some(box=>left < box.right+3 && left+w > box.left-3 && top < box.bottom+5 && top+h > box.top-5)) continue
           placed.push({left,right:left+w,top,bottom:top+h})
-          const color = wait ? '#414959' : buy ? '#4ee3de' : '#f75891'
+          const color = wait ? '#414959' : '#38ec70'
           const yBase = buy ? top-2 : top+h+2
           c.fillStyle = color
           c.beginPath(); c.moveTo(tx,yBase+(buy?-4:4)); c.lineTo(tx-3,yBase); c.lineTo(tx+3,yBase); c.closePath(); c.fill()
-          c.shadowColor = wait ? 'transparent' : buy ? 'rgba(34,201,219,.55)' : 'rgba(247,63,128,.55)'
+          c.shadowColor = wait ? 'transparent' : 'rgba(39,223,94,.48)'
           c.shadowBlur = 7
           c.beginPath(); c.roundRect(left,top,w,h,4); c.fill()
           c.shadowBlur = 0
-          c.fillStyle = wait ? '#fff' : buy ? '#043230' : '#340b1d'
+          c.fillStyle = wait ? '#fff' : '#06200b'
           c.fillText(bar.signal.toUpperCase(),left+w/2,top+h/2)
         }
         c.textAlign = 'left'
@@ -303,10 +288,10 @@ export function marketOverlay(chart: IChartApi, series: ISeriesApi<'Candlestick'
           if (!level) continue
           const left = x(level.from), right = x(b.time), at = y(level.price)
           if (left === null || right === null || at === null || right < 0 || left > size.width) continue
-          c.strokeStyle = level.up ? '#257b87' : '#91405e'; c.lineWidth = 1
+          c.strokeStyle = level.up ? '#387f46' : '#994740'; c.lineWidth = 1
           c.beginPath(); c.moveTo(left,at); c.lineTo(right,at); c.lineTo(right,at+(level.up?-4:4)); c.stroke()
           if (right-left > 62) {
-            c.fillStyle = level.up ? '#7bcbd4' : '#d595ad'
+            c.fillStyle = level.up ? '#89d591' : '#e69791'
             c.font = '9px system-ui'; c.fillText(level.up ? 'High broken' : 'Low broken',left+3,at+(level.up?-6:7))
           }
         }
@@ -330,21 +315,18 @@ export function marketOverlay(chart: IChartApi, series: ISeriesApi<'Candlestick'
           const tail = ty + (b.rising ? 5 : -5)
           c.fillStyle = color
           c.beginPath(); c.moveTo(tx,ty); c.lineTo(tx-3.5,tail); c.lineTo(tx+3.5,tail); c.closePath(); c.fill()
-          c.fillStyle = b.rising ? '#07454d' : '#522036'
+          c.fillStyle = b.rising ? '#0f4824' : '#572422'
           c.beginPath(); c.roundRect(left+.5,top+.5,w,h,3); c.fill(); c.stroke()
-          c.fillStyle = b.rising ? '#b2faff' : '#ffd1e0'
+          c.fillStyle = b.rising ? '#b8ffc4' : '#ffd7cf'
           c.fillText(caption,left+6,top+10)
         }
         if (market) {
           const left = x(market.start), right = x(market.start + WINDOW_MS)
           if (left !== null && right !== null && right >= 0 && left < size.width) {
-            const text = utc(market.start) + ' OPEN'
-            const px = Math.max(4,left+5)
-            c.font = '600 9px system-ui, sans-serif'; c.fillStyle = '#aebfd4'
-            if (px + c.measureText(text).width < size.width) c.fillText(text,px,12)
+            c.font = '600 10px system-ui, sans-serif'
             const strike = market.line !== null ? y(market.line) : null
             if (strike !== null && strike >= 0 && strike < size.height) {
-              const label = market.venue.toUpperCase() + '  ' + market.line?.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})
+              const label = 'Target  ' + market.line?.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})
               const w = c.measureText(label).width + 10
               const boxX = Math.max(2,Math.min(size.width-w-3,right-w-3))
               const boxY = Math.max(4,strike-18)
