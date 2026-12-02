@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { getCandles, getKalshi, getKalshiBook, getPolyBook, getPolyMarket, getSpot, windowStart, WINDOW_MS } from './marketData'
 import type { Venue } from './marketData'
+import { recordContractReadings, type ContractReading } from './momentum'
 import { useMarketFeed } from './useMarketFeed'
 import { getFills, type Fill } from './rallyData'
 import Rally from './Rally'
@@ -12,12 +13,20 @@ import './btc.css'
 const venues: Venue[] = ['Kalshi', 'Polymarket']
 const emptyFills: Fill[] = []
 
-function MarketWindow({ start, now, interval, setInterval, venue, setVenue, rallyOpen, setRallyOpen }: {
+function MarketWindow({ start, now, interval, setInterval, venue, setVenue, rallyOpen, setRallyOpen, signalHistory }: {
   start: number; now: number; interval: 1 | 15; setInterval: (n: 1 | 15) => void; venue: Venue; setVenue: (v: Venue) => void
   rallyOpen: boolean; setRallyOpen: (open: boolean) => void
+  signalHistory: Map<number, ContractReading>
 }) {
   const spot = useMarketFeed(getSpot, 4000)
-  const candles = useMarketFeed(useCallback((s: AbortSignal) => getCandles(start, interval, s), [start, interval]), 20_000)
+  const quarters = useMarketFeed(useCallback(async (signal: AbortSignal) => {
+    const snapshot = await getCandles(start, 15, signal)
+    signal.throwIfAborted()
+    return { ...snapshot, readings: recordContractReadings(signalHistory, snapshot.bars, snapshot.asOf, start) }
+  }, [signalHistory, start]), 20_000)
+  const minutes = useMarketFeed(useCallback((signal: AbortSignal) =>
+    interval === 1 ? getCandles(start, 1, signal) : Promise.resolve(null), [interval, start]), 20_000)
+  const candles = interval === 1 ? minutes : quarters
   const poly = useMarketFeed(useCallback((s: AbortSignal) => venue === 'Polymarket' ? getPolyMarket(start, s) : Promise.resolve(null), [start, venue]), 12_000)
   const kalshi = useMarketFeed(useCallback((s: AbortSignal) => venue === 'Kalshi' ? getKalshi(start, s) : Promise.resolve(null), [start, venue]), 5000)
   const upToken = poly.data?.up, ticker = kalshi.data?.ticker
@@ -51,8 +60,8 @@ function MarketWindow({ start, now, interval, setInterval, venue, setVenue, rall
       <div><dt>Price to beat</dt><dd>{line === null ? 'Pending' : usd(line)}</dd><small>{venue} target</small></div>
       <div><dt>Time left</dt><dd>{remaining}</dd></div>
     </dl>
-    <TradingViewChart now={now} start={start} interval={interval} setInterval={setInterval} candles={candles.data}
-      spot={live} line={line} venue={venue} failed={candles.failed} />
+    <TradingViewChart start={start} interval={interval} setInterval={setInterval} candles={candles.data ?? undefined}
+      readings={quarters.data?.readings} signalFailed={quarters.failed} spot={live} line={line} venue={venue} failed={candles.failed} />
     <details className="btc-rally-fold" open={rallyOpen} onToggle={e => setRallyOpen(e.currentTarget.open)}>
       <summary><span><strong>Rally</strong><small>Large trades &amp; liquidity</small></span><ChevronDown size={18} aria-hidden="true" /></summary>
       {rallyOpen && <Rally key={venue} fills={fills} book={book.data} now={now} venue={venue} loaded={!!tape.data} failed={tape.failed} bookFailed={book.failed} />}
@@ -65,6 +74,7 @@ export default function BtcMarketPage() {
   const [interval, setIntervalMinutes] = useState<1 | 15>(1)
   const [venue, setVenue] = useState<Venue>('Kalshi')
   const [rallyOpen, setRallyOpen] = useState(false)
+  const [signalHistory] = useState(() => new Map<number, ContractReading>())
   useEffect(() => {
     const update = () => setNow(Date.now())
     const timer = setInterval(update, 1000)
@@ -73,5 +83,5 @@ export default function BtcMarketPage() {
   }, [])
   const start = windowStart(now)
   return <MarketWindow key={start} now={now} start={start} interval={interval} setInterval={setIntervalMinutes} venue={venue} setVenue={setVenue}
-    rallyOpen={rallyOpen} setRallyOpen={setRallyOpen} />
+    rallyOpen={rallyOpen} setRallyOpen={setRallyOpen} signalHistory={signalHistory} />
 }
