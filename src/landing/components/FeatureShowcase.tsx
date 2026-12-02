@@ -82,7 +82,7 @@ export default function FeatureShowcase() {
             <span className="showcase-eyebrow">Bitcoin Up or Down</span>
             <h3 className="showcase-card-title">Follow Bitcoin’s<br />15-minute momentum</h3>
             <div className="showcase-mock showcase-mock-chart">
-              <img src="/btc-momentum-preview.svg" alt="Illustration of a BTC candlestick chart with a pink Sell ribbon turning into a cyan Buy ribbon" />
+              <img src="/btc-momentum-preview.svg" alt="Illustration of a BTC candlestick chart with a red Sell ribbon turning into a green Buy ribbon" />
             </div>
           </a>
 
