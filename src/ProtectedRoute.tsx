@@ -9,6 +9,13 @@ import OnboardingPage from './OnboardingPage'
 // fall through to the pricing redirect below.
 const ACTIVE_SUB_STATUSES = new Set(['trialing', 'active'])
 
+// Local product development and the develop branch preview can show the
+// dashboard without billing. Supabase still enforces access to paid data.
+const previewDashboard = import.meta.env.DEV || (
+  import.meta.env.VITE_VERCEL_ENV === 'preview' &&
+  import.meta.env.VITE_VERCEL_GIT_COMMIT_REF === 'develop'
+)
+
 export default function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const [status, setStatus] = useState<'loading' | 'authed' | 'anon'>('loading')
   const [subActive, setSubActive] = useState<boolean | null>(null)
@@ -36,7 +43,7 @@ export default function ProtectedRoute({ children }: { children: React.ReactNode
   }, [status])
 
   useEffect(() => {
-    if (status !== 'authed') return
+    if (status !== 'authed' || previewDashboard) return
     let cancelled = false
     // Landing here straight off a successful Stripe checkout, the webhook
     // that actually writes the subscriptions row can still be a few
@@ -81,7 +88,7 @@ export default function ProtectedRoute({ children }: { children: React.ReactNode
     return <OnboardingPage onComplete={() => setOnboardingDone(true)} />
   }
 
-  if (subActive === null) {
+  if (!previewDashboard && subActive === null) {
     return (
       <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#06070f', color: '#6b7280', fontFamily: 'Inter, system-ui, sans-serif', fontSize: '0.875rem' }}>
         Loading…
@@ -94,7 +101,7 @@ export default function ProtectedRoute({ children }: { children: React.ReactNode
   // so AppShell can blur its content and show a buy-to-see overlay instead,
   // giving a locked-out visitor a taste of the real thing rather than nothing.
   return (
-    <SubscriptionGateContext.Provider value={{ locked: !subActive }}>
+    <SubscriptionGateContext.Provider value={{ locked: !previewDashboard && !subActive }}>
       {children}
     </SubscriptionGateContext.Provider>
   )

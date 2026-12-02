@@ -1,4 +1,5 @@
 import { ShieldCheck } from 'lucide-react'
+import { appUrl } from '../../lib/domains'
 
 // Real product UI mockups (same convention as Features.tsx's .bento-mock
 // cards below), not illustrated character art — kept simple/on-brand
@@ -77,14 +78,13 @@ export default function FeatureShowcase() {
             </div>
           </div>
 
-          {/* Profits */}
-          <div className="showcase-card">
-            <span className="showcase-eyebrow">Profits</span>
-            <h3 className="showcase-card-title">Track your profits,<br />anytime, anywhere</h3>
+          <a className="showcase-card showcase-btc" href={appUrl('/btc-15m')}>
+            <span className="showcase-eyebrow">Bitcoin Up or Down</span>
+            <h3 className="showcase-card-title">Follow Bitcoin’s<br />15-minute momentum</h3>
             <div className="showcase-mock showcase-mock-chart">
-              <img src="/showcase-image-3.png" alt="" />
+              <img src="/btc-momentum-preview.svg" alt="Illustration of a BTC candlestick chart with a pink Sell ribbon turning into a cyan Buy ribbon" />
             </div>
-          </div>
+          </a>
 
           {/* Vetted picks */}
           <div className="showcase-card">

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { ChevronLeft } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { dashboardPath } from '../lib/domains'
@@ -41,6 +41,9 @@ export default function MarketPage({ conditionId, outcome }: { conditionId: stri
       <button type="button" className="mkt-page-back" onClick={goBack}>
         <ChevronLeft size={16} strokeWidth={2.5} /> Back
       </button>
+      {opportunity && /^btc-updown-15m-\d+$/.test(opportunity.event_slug || opportunity.slug) && (
+        <Link className="mkt-page-back" to={dashboardPath('/btc-15m')}>View current BTC 15-minute window ↗</Link>
+      )}
       <div className="sig-panel mkt-page-panel">
         {opportunity ? (
           <MarketDetailContent opportunity={opportunity} chartVariant="minimal" chartHeight={280} />

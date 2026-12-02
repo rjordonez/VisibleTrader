@@ -9,7 +9,23 @@
       "destination": "https://gamma-api.polymarket.com/:path*"
     },
     {
-      "source": "/(.*)",
+      "source": "/api/btc/ticker",
+      "destination": "https://api.exchange.coinbase.com/products/BTC-USD/ticker"
+    },
+    {
+      "source": "/api/btc/candles",
+      "destination": "https://api.exchange.coinbase.com/products/BTC-USD/candles"
+    },
+    {
+      "source": "/api/btc/book",
+      "destination": "https://clob.polymarket.com/book"
+    },
+    {
+      "source": "/api/btc/poly-trades",
+      "destination": "https://data-api.polymarket.com/v2/trades"
+    },
+    {
+      "source": "/((?!api/).*)",
       "destination": "/index.html"
     }
   ]

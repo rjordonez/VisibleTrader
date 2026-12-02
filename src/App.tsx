@@ -32,6 +32,7 @@ const LoginPage = lazy(() => import('./landing/LoginPage'))
 const ForgotPasswordPage = lazy(() => import('./landing/ForgotPasswordPage'))
 const ResetPasswordPage = lazy(() => import('./landing/ResetPasswordPage'))
 const AppShell = lazy(() => import('./app/index'))
+const BtcMarketPreview = lazy(() => import('./app/btc/BtcMarketPage'))
 const Terminal = lazy(() => import('./app/terminal/Terminal'))
 // Only ever used inside AppRoutes (never MarketingRoutes) — but was still a
 // static top-level import, which pulled it (and now, transitively via
@@ -172,6 +173,11 @@ function AppRoutes() {
 }
 
 export default function App() {
+  const { pathname } = useLocation()
+  if (import.meta.env.DEV && pathname === '/app/preview/btc-15m' &&
+      ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname)) {
+    return <Suspense fallback={<PageLoading />}><main className="btc-preview"><BtcMarketPreview /></main></Suspense>
+  }
   return (
     <Suspense fallback={<PageLoading />}>
       {isAppHost ? <SignupAttribution><AppRoutes /></SignupAttribution> : <MarketingRoutes />}
