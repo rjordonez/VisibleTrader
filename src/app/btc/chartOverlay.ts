@@ -137,6 +137,84 @@ export function marketOverlay(chart: IChartApi, series: ISeriesApi<'Candlestick'
   let repaint: (() => void) | undefined
   const x = (ms: number) => chart.timeScale().timeToCoordinate((ms / 1000) as UTCTimestamp)
   const y = (price: number) => series.priceToCoordinate(price)
+  function drawMomentum(c: CanvasRenderingContext2D, width: number, height: number, step: number, foreground: boolean) {
+    let band: RibbonPoint[] = []
+    let direction = false
+    let lastTime: number | undefined
+    function fillMomentum() {
+      if (band.length < 2 || band.at(-1)!.x < 0 || band[0].x > width) return
+      const front = new Path2D()
+      front.moveTo(band[0].x,band[0].trail)
+      traceEdge(front,band,'trail',smooth)
+      const area = new Path2D(front)
+      const reverse = [...band].reverse()
+      area.lineTo(reverse[0].x,reverse[0].mid)
+      traceEdge(area,reverse,'mid',smooth)
+      area.closePath()
+      c.save()
+      const rgb = direction ? '29,213,219' : '246,57,126'
+      if (foreground) {
+        const tint = c.createLinearGradient(0,Math.min(...band.map(p=>Math.min(p.trail,p.mid))),0,Math.max(...band.map(p=>Math.max(p.trail,p.mid)))+.1)
+        tint.addColorStop(0,'rgba('+rgb+',.94)')
+        tint.addColorStop(1,'rgba('+rgb+',.80)')
+        c.fillStyle = tint
+        c.shadowBlur = 8
+        c.shadowColor = 'rgba('+rgb+',.48)'
+        c.fill(area)
+        c.shadowBlur = 0
+        c.strokeStyle = direction ? '#65e8e6' : '#ff79a5'
+        c.lineCap = 'round'
+        c.lineWidth = 1.5
+        c.stroke(front)
+      } else {
+        // Cast the color below rising runs and above falling runs. Each
+        // vertical slice starts on the slow EMA so the fade follows the bend.
+        const texture = ribbonTexture(direction,!direction)
+        const depth = Math.min(105,height*.27)
+        const scale = c.getTransform().a
+        const stride = Math.max(1,Math.round(scale))
+        for (let i=1; i<band.length; i++) {
+          const left = band[i-1].x, right = band[i].x
+          if (right <= left || right < 0 || left > width) continue
+          const at = sampleSegment(band,i,'mid',smooth)
+          const stop = Math.min(Math.round(right*scale),Math.ceil(width*scale))
+          for (let col=Math.max(0,Math.round(left*scale)); col<stop; col+=stride) {
+            const span = Math.min(stride,stop-col)
+            const x = (col+span/2)/scale
+            const y = at(Math.max(0,Math.min(1,(x-left)/(right-left))))
+            const taper = Math.max(0,Math.min(1,(x-band[0].x)/12,(band[band.length-1].x-x)/12))
+            c.globalAlpha = .54*taper
+            c.drawImage(texture,col/scale,direction ? y : y-depth,span/scale,depth)
+          }
+        }
+      }
+      c.restore()
+    }
+    for (const bar of momentum) {
+      const tx = x(bar.time), fast = y(bar.fast), slow = y(bar.slow)
+      if (lastTime !== bar.time-step || tx === null || fast === null || slow === null) {
+        fillMomentum()
+        band = []
+      }
+      lastTime = bar.time
+      if (tx === null || fast === null || slow === null) continue
+      const point = {x:tx,trail:fast,mid:slow}
+      const rising = bar.fast >= bar.slow
+      const previousPoint = band.at(-1)
+      if (previousPoint && rising !== direction) {
+        const delta = previousPoint.trail - previousPoint.mid
+        const t = delta / (delta - (fast-slow))
+        const at = previousPoint.trail + t * (fast - previousPoint.trail)
+        const cross = {x:previousPoint.x + t*(tx-previousPoint.x), trail:at, mid:at}
+        if (t > 0) band.push(cross)
+        fillMomentum()
+        band = t < 1 ? [cross] : []
+      }
+      direction = rising
+      band.push(point)
+    }
+    fillMomentum()
+  }
   const background: IPrimitivePaneRenderer = {
     draw(target) {
       target.useMediaCoordinateSpace(({context: c, mediaSize: size}) => {
@@ -156,54 +234,7 @@ export function marketOverlay(chart: IChartApi, series: ISeriesApi<'Candlestick'
           }
         }
         const step = (market?.interval ?? 1) * 60_000
-        let band: RibbonPoint[] = []
-        let direction = false
-        let lastTime: number | undefined
-        function fillMomentum() {
-          if (band.length < 2 || band.at(-1)!.x < 0 || band[0].x > size.width) return
-          const front = new Path2D()
-          front.moveTo(band[0].x,band[0].trail)
-          traceEdge(front,band,'trail',smooth)
-          const area = new Path2D(front)
-          const reverse = [...band].reverse()
-          area.lineTo(reverse[0].x,reverse[0].mid)
-          traceEdge(area,reverse,'mid',smooth)
-          area.closePath()
-          c.save()
-          c.fillStyle = direction ? 'rgba(28,205,215,.79)' : 'rgba(244,60,127,.80)'
-          c.shadowBlur = 6
-          c.shadowColor = direction ? 'rgba(34,201,219,.48)' : 'rgba(250,80,137,.48)'
-          c.fill(area)
-          c.strokeStyle = direction ? '#5aebed' : '#ff75a6'
-          c.lineCap = 'round'
-          c.lineWidth = 2
-          c.stroke(front)
-          c.restore()
-        }
-        for (const bar of momentum) {
-          const tx = x(bar.time), fast = y(bar.fast), slow = y(bar.slow)
-          if (lastTime !== bar.time-step || tx === null || fast === null || slow === null) {
-            fillMomentum()
-            band = []
-          }
-          lastTime = bar.time
-          if (tx === null || fast === null || slow === null) continue
-          const point = {x:tx,trail:fast,mid:slow}
-          const rising = bar.fast >= bar.slow
-          const previousPoint = band.at(-1)
-          if (previousPoint && rising !== direction) {
-            const delta = previousPoint.trail - previousPoint.mid
-            const t = delta / (delta - (fast-slow))
-            const at = previousPoint.trail + t * (fast - previousPoint.trail)
-            const cross = {x:previousPoint.x + t*(tx-previousPoint.x), trail:at, mid:at}
-            if (t > 0) band.push(cross)
-            fillMomentum()
-            band = t < 1 ? [cross] : []
-          }
-          direction = rising
-          band.push(point)
-        }
-        fillMomentum()
+        drawMomentum(c,size.width,size.height,step,false)
         let run: RibbonPoint[] = []
         let previous: StudyBar | undefined
         let trail = 0, mid = 0
@@ -234,6 +265,34 @@ export function marketOverlay(chart: IChartApi, series: ISeriesApi<'Candlestick'
     draw(target) {
       target.useMediaCoordinateSpace(({context: c, mediaSize: size}) => {
         c.save()
+        drawMomentum(c,size.width,size.height,(market?.interval ?? 1)*60_000,true)
+        c.font = '700 10px system-ui, sans-serif'
+        c.textAlign = 'center'
+        c.textBaseline = 'middle'
+        const placed: {left:number; right:number; top:number; bottom:number}[] = []
+        for (let i=momentum.length-1; i>=0; i--) {
+          const bar = momentum[i], wait = bar.signal === 'Wait'
+          if (wait ? i !== momentum.length-1 : !bar.changed) continue
+          const buy = bar.signal === 'Buy'
+          const tx = x(bar.time), ty = y(buy ? bar.low : bar.high)
+          if (tx === null || ty === null || tx < 0 || tx > size.width || ty < 0 || ty > size.height) continue
+          const w = wait ? 40 : 36, h = 17
+          const left = Math.max(2,Math.min(size.width-w-2,tx-w/2))
+          const top = Math.max(3,Math.min(size.height-h-3,buy ? ty+10 : ty-h-10))
+          if (placed.some(box=>left < box.right+3 && left+w > box.left-3 && top < box.bottom+5 && top+h > box.top-5)) continue
+          placed.push({left,right:left+w,top,bottom:top+h})
+          const color = wait ? '#414959' : buy ? '#4ee3de' : '#f75891'
+          const yBase = buy ? top-2 : top+h+2
+          c.fillStyle = color
+          c.beginPath(); c.moveTo(tx,yBase+(buy?-4:4)); c.lineTo(tx-3,yBase); c.lineTo(tx+3,yBase); c.closePath(); c.fill()
+          c.shadowColor = wait ? 'transparent' : buy ? 'rgba(34,201,219,.55)' : 'rgba(247,63,128,.55)'
+          c.shadowBlur = 7
+          c.beginPath(); c.roundRect(left,top,w,h,4); c.fill()
+          c.shadowBlur = 0
+          c.fillStyle = wait ? '#fff' : buy ? '#043230' : '#340b1d'
+          c.fillText(bar.signal.toUpperCase(),left+w/2,top+h/2)
+        }
+        c.textAlign = 'left'
         c.font = font
         c.textBaseline = 'middle'
         // Allocate independent upper/lower lanes and prefer the latest turn

@@ -34,10 +34,10 @@ export function calculateMomentum(bars: Candle[], asOf: number, interval: number
       const spread = fast - slow
       const signal: Signal = Math.abs(spread) <= .1 * atr ? 'Wait' : spread > 0 ? 'Buy' : 'Sell'
       const volumeSum = volumes.reduce((sum,v) => sum+v,0)
-      result.push({...bar, fast, slow, signal, changed: lastSignal !== undefined && lastSignal !== signal,
+      result.push({...bar, fast, slow, signal, changed: signal !== 'Wait' && lastSignal !== undefined && lastSignal !== signal,
         atr, rsi: count < 15 ? null : gain + loss === 0 ? 50 : 100 * gain / (gain+loss),
         relativeVolume: volumes.length === 20 && volumeSum > 0 ? bar.volume * 20 / volumeSum : null})
-      lastSignal = signal
+      if (signal !== 'Wait' || lastSignal === undefined) lastSignal = signal
     }
     volumes.push(bar.volume)
     if (volumes.length > 20) volumes.shift()

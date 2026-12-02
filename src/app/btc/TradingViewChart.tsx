@@ -19,18 +19,17 @@ const cents = (v: number) => Number((v * 100).toFixed(2)) + '¢'
 function makeChart(container: HTMLDivElement) {
   const chart = createChart(container, {
     autoSize: true,
-    layout: { background: { type: ColorType.Solid, color: '#101119' }, textColor: '#afb5c0',
+    layout: { background: { type: ColorType.Solid, color: '#0b0e14' }, textColor: '#afb5c0',
       attributionLogo: true, fontSize: 11, panes: { separatorColor: '#363c44' } },
-    grid: { vertLines: { color: '#1e2328' }, horzLines: { color: '#24292f' } },
+    grid: { vertLines: { color: '#181d25' }, horzLines: { color: '#1c222b' } },
     rightPriceScale: { borderColor: '#33383d', scaleMargins: { top: .12, bottom: .20 } },
     timeScale: { timeVisible: true, secondsVisible: false, minBarSpacing: 2, borderColor: '#33383d' },
     crosshair: { mode: CrosshairMode.Normal },
     localization: { locale: 'en-US', timeFormatter: (t: number) => utc(t * 1000) + ' UTC' },
     handleScroll: { vertTouchDrag: false },
   })
-  const candles = chart.addSeries(CandlestickSeries, { upColor: bull, downColor: bear, borderVisible: false,
-    wickUpColor: bull, wickDownColor: bear, priceLineStyle: LineStyle.Dotted })
-  const signals = createSeriesMarkers(candles, [], {autoScale:true})
+  const candles = chart.addSeries(CandlestickSeries, { upColor: '#65aaa0', downColor: '#bc798e', borderVisible: false,
+    wickUpColor: '#80c1b7', wickDownColor: '#cb8fa0', priceLineStyle: LineStyle.Dotted })
   const volume = chart.addSeries(HistogramSeries, { ...lineOptions, priceScaleId: 'volume', priceFormat: { type: 'volume' } })
   volume.priceScale().applyOptions({ scaleMargins: { top: .89, bottom: 0 } })
   const slow = chart.addSeries(LineSeries, { ...lineOptions, lineVisible: false })
@@ -44,7 +43,7 @@ function makeChart(container: HTMLDivElement) {
   contract.priceScale().applyOptions({ scaleMargins: { top: .22, bottom: .18 } })
   chart.panes()[0].setStretchFactor(3.7)
   const overlay = marketOverlay(chart, candles)
-  return { chart, candles, volume, opening, contract, fast, slow, signals, overlay, prints, printMarkers }
+  return { chart, candles, volume, opening, contract, fast, slow, overlay, prints, printMarkers }
 }
 
 function CandleFlow({ flow, time, start, interval, selected, venue, delayed, updated }: {
@@ -76,7 +75,7 @@ export default function TradingViewChart({ now, interval, setInterval, start, ca
   // Previous indicator, disabled: calculateStudies(bars, candles?.asOf ?? 0, interval)
   const studies = useMemo(() => calculateMomentum(bars, candles?.asOf ?? 0, interval), [bars, candles?.asOf, interval])
   const step = interval * minute
-  const [range, setRange] = useState(60)
+  const [range, setRange] = useState(30)
   const [smoothRibbon, setSmoothRibbon] = useState(true)
   const [selection, setSelection] = useState<{ time: number; interval: number } | null>(null)
   const selected = selection?.interval === interval ? studies.find(bar => bar.time === selection.time) : undefined
@@ -102,16 +101,6 @@ export default function TradingViewChart({ now, interval, setInterval, start, ca
     api.volume.setData(bars.map(b => ({ time: stamp(b.time), value: b.volume, color: b.close >= b.open ? '#254b42' : '#57333e' })))
     api.fast.setData(studies.map(b => ({time: stamp(b.time), value: b.fast})))
     api.slow.setData(studies.map(b => ({time: stamp(b.time), value: b.slow})))
-    const markers: SeriesMarker<Time>[] = []
-    for (const bar of studies) {
-      if (!bar.changed || bar.signal === 'Wait') continue
-      const buy = bar.signal === 'Buy'
-      markers.push({time:stamp(bar.time), position:buy ? 'belowBar' : 'aboveBar', shape:buy ? 'arrowUp' : 'arrowDown',
-        color:buy ? bull : bear, text:bar.signal.toUpperCase(), size:.7})
-    }
-    const last = studies.at(-1)
-    if (last?.signal === 'Wait') markers.push({time:stamp(last.time), position:'aboveBar', shape:'square', color:'#b1bac9', text:'WAIT', size:.45})
-    api.signals.setMarkers(markers)
   }, [bars, studies])
   // Previous Supertrend overlay: engine.current?.overlay.setStudy(supertrendBars, smoothRibbon)
   useEffect(() => { engine.current?.overlay.setMomentum(studies, smoothRibbon) }, [studies, smoothRibbon])
@@ -180,8 +169,8 @@ export default function TradingViewChart({ now, interval, setInterval, start, ca
         <span><i className="btc-line-key"/>{venue} line {line === null ? 'pending' : usd(line)}</span></div>
       <div className="btc-toolbar-controls"><label className="btc-smooth"><input type="checkbox" checked={smoothRibbon} onChange={e => setSmoothRibbon(e.target.checked)}/>Smooth ribbon</label><div className="btc-range" role="group" aria-label="Candle interval">{([1,15] as const).map(n =>
         <button key={n} aria-pressed={interval === n} onClick={() => setInterval(n)}>{n}m</button>)}</div>
-      <div className="btc-range" role="group" aria-label="Visible chart range">{[15,60,120].map(n =>
-        <button key={n} aria-pressed={range === n} onClick={() => setRange(n)}>{interval === 15 ? (n === 15 ? '4h' : n / 4 + 'h') : n === 15 ? 'Contract' : n / 60 + 'h'}</button>)}</div></div>
+      <div className="btc-range" role="group" aria-label="Visible chart range">{[15,30,60,120].map(n =>
+        <button key={n} aria-pressed={range === n} onClick={() => setRange(n)}>{interval === 15 ? (n === 15 ? '4h' : n / 4 + 'h') : n === 15 ? 'Contract' : n === 30 ? '30m' : n / 60 + 'h'}</button>)}</div></div>
     </div>
     <div className="btc-analysis">
       <div className="btc-canvas-wrap">
