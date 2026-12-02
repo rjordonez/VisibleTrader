@@ -2,14 +2,15 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { CandlestickSeries, ColorType, CrosshairMode, LineSeries, LineStyle, createChart } from 'lightweight-charts'
 import type { MouseEventParams, Time, UTCTimestamp } from 'lightweight-charts'
 import type { Candle, Point, Venue } from './marketData'
-import { WINDOW_MS } from './marketData'
-import { calculateMomentum } from './momentum'
+import { WINDOW_MS, windowStart } from './marketData'
+import { calculateMomentum, type ContractReading } from './momentum'
 import { marketOverlay } from './chartOverlay'
 import { usd, utc } from './format'
 
 const minute = 60_000
 const stamp = (ms: number) => (ms / 1000) as UTCTimestamp
 const emptyBars: Candle[] = []
+const emptyReadings: ContractReading[] = []
 const lineOptions = { lastValueVisible: false, priceLineVisible: false, crosshairMarkerVisible: false }
 
 function makeChart(container: HTMLDivElement) {
@@ -28,8 +29,9 @@ function makeChart(container: HTMLDivElement) {
   return { chart, candles, slow, fast, opening, overlay: marketOverlay(chart, candles) }
 }
 
-export default function TradingViewChart({ now, interval, setInterval, start, candles, spot, line, venue, failed }: {
-  now: number; interval: 1 | 15; setInterval: (value: 1 | 15) => void; start: number; candles?: { bars: Candle[]; asOf: number }
+export default function TradingViewChart({ interval, setInterval, start, candles, readings = emptyReadings, signalFailed, spot, line, venue, failed }: {
+  interval: 1 | 15; setInterval: (value: 1 | 15) => void; start: number; candles?: { bars: Candle[]; asOf: number }
+  readings?: ContractReading[]; signalFailed: boolean
   spot: Point | null; line: number | null; venue: Venue; failed: boolean
 }) {
   const host = useRef<HTMLDivElement>(null)
@@ -38,11 +40,10 @@ export default function TradingViewChart({ now, interval, setInterval, start, ca
   const step = interval * minute
   // Previous Supertrend overlay is disabled. The displayed ribbon uses closed-candle EMAs.
   const studies = useMemo(() => calculateMomentum(bars, candles?.asOf ?? 0, interval), [bars, candles?.asOf, interval])
-  const latest = studies.at(-1)
-  const stale = latest && now - latest.time - step > 2 * step
-  const signal = latest && !stale ? latest.signal : null
+  const signal = readings.find(r => r.start === start)?.signal
   const [selectedTime, setSelectedTime] = useState<number | null>(null)
   const selected = selectedTime === null ? null : studies.find(b => b.time === selectedTime)
+  const inspected = selected && readings.find(r => r.start === windowStart(selected.time))
   const ready = bars.length > 0
   useEffect(() => {
     if (!host.current) return
@@ -58,6 +59,9 @@ export default function TradingViewChart({ now, interval, setInterval, start, ca
     api.slow.setData(studies.map(b => ({ time: stamp(b.time), value: b.slow })))
     api.overlay.setMomentum(studies, true)
   }, [bars, studies])
+  useEffect(() => {
+    engine.current?.overlay.setReadings(readings)
+  }, [readings])
   useEffect(() => {
     const api = engine.current
     if (!api) return
@@ -86,16 +90,15 @@ export default function TradingViewChart({ now, interval, setInterval, start, ca
   useEffect(() => {
     if (ready) engine.current?.chart.timeScale().setVisibleRange({ from: stamp(start + WINDOW_MS - 30 * step), to: stamp(start + WINDOW_MS) })
   }, [ready, start, step])
-  const explanation = signal === 'Buy' ? 'Momentum is rising.' : signal === 'Sell' ? 'Momentum is falling.' : 'No clear direction yet.'
   return <section className="btc-chart-section" aria-label="Bitcoin momentum chart">
-    <header className="btc-chart-head"><div><h2>Momentum</h2>
-      <div className="btc-reading"><strong className={'btc-signal ' + (signal?.toLowerCase() ?? 'wait')}>{signal ?? (failed || stale ? 'Delayed' : 'Loading')}</strong>
-        {signal && <span>{explanation}</span>}</div></div>
+    <header className="btc-chart-head"><div><h2>15-minute signal</h2>
+      <div className="btc-reading"><strong className={'btc-signal ' + (signal?.toLowerCase() ?? 'wait')}>{signal ?? (signalFailed ? 'Delayed' : 'Pending')}</strong>
+        <span>{signal ? 'Until ' + utc(start + WINDOW_MS) + ' UTC' : 'Awaiting the ' + utc(start) + ' UTC close'}</span></div></div>
       <div className="btc-range" role="group" aria-label="Candle interval">{([1, 15] as const).map(n =>
         <button type="button" key={n} aria-pressed={interval === n} onClick={() => { setSelectedTime(null); setInterval(n) }}>{n}m</button>)}</div></header>
-    <div className="btc-canvas-wrap"><div className="btc-tv-canvas" ref={host} role="img" aria-label={interval + '-minute Bitcoin candles with green Buy and red Sell signals'} />
+    <div className="btc-canvas-wrap"><div className="btc-tv-canvas" ref={host} role="img" aria-label={interval + '-minute Bitcoin candles with signals at each 15-minute contract open'} />
       {!ready && <div className="btc-empty">{failed ? 'Bitcoin price data is unavailable.' : 'Loading prices…'}</div>}</div>
-    {selected && <div className="btc-selected"><span>{utc(selected.time + step)} UTC close · {usd(selected.close)} · {selected.signal}</span><button type="button" onClick={() => setSelectedTime(null)}>Close</button></div>}
+    {selected && <div className="btc-selected"><span>{utc(selected.time + step)} UTC close · {usd(selected.close)} · 15m signal {inspected?.signal ?? 'unavailable'}</span><button type="button" onClick={() => setSelectedTime(null)}>Close</button></div>}
 
   </section>
 }

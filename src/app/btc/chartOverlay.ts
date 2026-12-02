@@ -1,6 +1,6 @@
 import type { IChartApi, IPrimitivePaneRenderer, ISeriesApi, UTCTimestamp } from 'lightweight-charts'
 import type { StudyBar } from './studies'
-import type { MomentumBar } from './momentum'
+import type { ContractReading, MomentumBar } from './momentum'
 import { WINDOW_MS, type Venue } from './marketData'
 
 const up = '#29df62', down = '#ff4545'
@@ -131,6 +131,7 @@ function paintRibbon(c: CanvasRenderingContext2D, points: RibbonPoint[], rising:
 export function marketOverlay(chart: IChartApi, series: ISeriesApi<'Candlestick'>) {
   let study: StudyBar[] = []
   let momentum: MomentumBar[] = []
+  let readings: ContractReading[] = []
   let smooth = true
   let market: Market | undefined
   let repaint: (() => void) | undefined
@@ -255,27 +256,26 @@ export function marketOverlay(chart: IChartApi, series: ISeriesApi<'Candlestick'
         c.textAlign = 'center'
         c.textBaseline = 'middle'
         const placed: {left:number; right:number; top:number; bottom:number}[] = []
-        for (let i=momentum.length-1; i>=0; i--) {
-          const bar = momentum[i], wait = bar.signal === 'Wait'
-          if (wait ? i !== momentum.length-1 : !bar.changed) continue
-          const buy = bar.signal === 'Buy'
-          const tx = x(bar.time), ty = y(buy ? bar.low : bar.high)
+        for (let i=readings.length-1; i>=0; i--) {
+          const reading = readings[i], wait = reading.signal === 'Wait'
+          const buy = reading.signal === 'Buy'
+          const tx = x(reading.start), ty = y(reading.price)
           if (tx === null || ty === null || tx < 0 || tx > size.width || ty < 0 || ty > size.height) continue
           const w = wait ? 40 : 36, h = 17
           const left = Math.max(2,Math.min(size.width-w-2,tx-w/2))
           const top = Math.max(3,Math.min(size.height-h-3,buy ? ty+10 : ty-h-10))
-          if (placed.some(box=>left < box.right+3 && left+w > box.left-3 && top < box.bottom+5 && top+h > box.top-5)) continue
-          placed.push({left,right:left+w,top,bottom:top+h})
           const color = wait ? '#414959' : '#38ec70'
           const yBase = buy ? top-2 : top+h+2
           c.fillStyle = color
           c.beginPath(); c.moveTo(tx,yBase+(buy?-4:4)); c.lineTo(tx-3,yBase); c.lineTo(tx+3,yBase); c.closePath(); c.fill()
+          if (placed.some(box=>left < box.right+3 && left+w > box.left-3 && top < box.bottom+5 && top+h > box.top-5)) continue
+          placed.push({left,right:left+w,top,bottom:top+h})
           c.shadowColor = wait ? 'transparent' : 'rgba(39,223,94,.48)'
           c.shadowBlur = 7
           c.beginPath(); c.roundRect(left,top,w,h,4); c.fill()
           c.shadowBlur = 0
           c.fillStyle = wait ? '#fff' : '#06200b'
-          c.fillText(bar.signal.toUpperCase(),left+w/2,top+h/2)
+          c.fillText(reading.signal.toUpperCase(),left+w/2,top+h/2)
         }
         c.textAlign = 'left'
         c.font = font
@@ -344,6 +344,7 @@ export function marketOverlay(chart: IChartApi, series: ISeriesApi<'Candlestick'
   return {
     setStudy(rows: StudyBar[], smoothRibbon: boolean) { study = rows; smooth = smoothRibbon; repaint?.() },
     setMomentum(rows: MomentumBar[], smoothRibbon: boolean) { momentum = rows; smooth = smoothRibbon; repaint?.() },
+    setReadings(value: ContractReading[]) { readings = value; repaint?.() },
     setMarket(value: Market) { market = value; repaint?.() },
   }
 }
