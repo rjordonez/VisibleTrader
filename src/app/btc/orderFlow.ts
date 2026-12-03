@@ -52,3 +52,7 @@ export function appendFlow(previous: FlowHistory | undefined, batch: FlowTrade[]
     received:now,
   }
 }
+
+export function oldestFlowTrade(trades: FlowTrade[]): FlowTrade | undefined {
+  return trades.reduce<FlowTrade | undefined>((oldest, trade) => !oldest || trade.id < oldest.id ? trade : oldest, undefined)
+}
