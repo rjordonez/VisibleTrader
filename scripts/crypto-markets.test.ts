@@ -36,3 +36,13 @@ test('small coin targets and differences keep meaningful decimal precision',()=>
  assert.equal(priceUsd(.000021,6),'$0.000021')
  assert.equal(priceUsd(.92691,5),'$0.92691')
 })
+test('missing or expired Kalshi contracts do not supply a target for this round', async () => {
+ const original = globalThis.fetch
+ const start = 1796268600000
+ try {
+  for (const markets of [[], [{ticker:'KXBTC15M-old',open_time:new Date(start-900000).toISOString(),close_time:new Date(start).toISOString(),floor_strike:59000}]]) {
+   globalThis.fetch = async () => new Response(JSON.stringify({markets}),{status:200})
+   assert.equal(await getKalshi(start,new AbortController().signal,'BTC'),null)
+  }
+ } finally {globalThis.fetch=original}
+})
