@@ -1,6 +1,6 @@
 import type { CoinSymbol } from './coins'
 import { useEffect, useState } from 'react'
-import { parseTrades, measureFlow, appendFlow, type FlowHistory } from './orderFlow'
+import { parseTrades, measureFlow, appendFlow, oldestFlowTrade, type FlowHistory } from './orderFlow'
 
 async function getTrades(signal: AbortSignal, symbol: CoinSymbol, after?: number) {
   const response = await fetch('/api/crypto-spot?view=trades&symbol=' + symbol + '&limit=1000' + (after === undefined ? '' : `&after=${after}`), {
@@ -22,29 +22,47 @@ export function useOrderFlow(now: number, symbol: CoinSymbol = 'BTC') {
     let attempt = 0
     let loading = false
     let lastTradeId = 0
+    let backfillCursor: number | undefined
+    let generation = 0
+    let continuation: ReturnType<typeof setTimeout>
+    let lastReconcile = 0
     const controller = new AbortController()
     const publish = () => { if (!stopped) setFeed({symbol, history, failed:!healthy}) }
     // REST seeds the six-minute baseline and reconciles any dropped matches.
     // Live volume is updated by individual matches, never by batched ticker sizes.
     const reconcile = async () => {
       if (loading || stopped) return
+      clearTimeout(continuation)
       loading = true
+      lastReconcile = Date.now()
+      const session = generation
+      const current = () => !stopped && session === generation
       try {
         const batch = await getTrades(controller.signal, symbol)
-        let oldest = batch[0]
-        let since = oldest?.time ?? Date.now()
-        for (let page = 0; page < 12 && oldest && since > Date.now() - 360_000; page++) {
-          const older = await getTrades(controller.signal, symbol, oldest.id).catch(() => [])
-          if (!older.length || older[0].id >= oldest.id) break
-          batch.push(...older)
-          oldest = older[0]
-          since = Math.min(since, oldest.time)
-        }
-        if (stopped) return
-        history = appendFlow(history, batch, Date.now(), since)
+        if (!current()) return
+        for (const trade of batch) lastTradeId = Math.max(lastTradeId, trade.id)
+        // Publish each page as it arrives; never throw away successful history
+        // when a later request fails or the per-pass request budget is reached.
+        const first = oldestFlowTrade(batch)
+        history = appendFlow(history, batch, Date.now(), first?.time)
+        if (backfillCursor === undefined) backfillCursor = first?.id
         publish()
-      } catch { /* The stream stays usable while historical requests retry. */ }
-      finally { loading = false }
+        for (let page = 0; page < 12 && backfillCursor !== undefined && history.since > Date.now() - 360_000; page++) {
+          const older = await getTrades(controller.signal, symbol, backfillCursor)
+          if (!current()) return
+          const oldest = oldestFlowTrade(older)
+          if (!oldest || oldest.id >= backfillCursor) break
+          backfillCursor = oldest.id
+          history = appendFlow(history, older, Date.now(), oldest.time)
+          publish()
+        }
+      } catch { /* Retry from the saved cursor, retaining completed pages. */ }
+      finally {
+        loading = false
+        if (!stopped && (!history || history.since > Date.now() - 360_000)) {
+          continuation = setTimeout(() => { void reconcile() }, 1500)
+        }
+      }
     }
     const connect = () => {
       if (stopped) return
@@ -65,7 +83,7 @@ export function useOrderFlow(now: number, symbol: CoinSymbol = 'BTC') {
         if (!['match','last_match','heartbeat'].includes(message.type)) return
         healthy = true
         attempt = 0
-        if (message.type === 'heartbeat' && Number(message.last_trade_id) > lastTradeId) void reconcile()
+        if (message.type === 'heartbeat' && Number(message.last_trade_id) > lastTradeId && Date.now() - lastReconcile > 5000) void reconcile()
         if (Number.isSafeInteger(message.trade_id)) lastTradeId = Math.max(lastTradeId, message.trade_id)
         const batch = message.type === 'heartbeat' ? [] : parseTrades([message])
         history = appendFlow(history, batch, Date.now())
@@ -75,6 +93,10 @@ export function useOrderFlow(now: number, symbol: CoinSymbol = 'BTC') {
       current.onclose = () => {
         if (stopped || socket !== current) return
         healthy = false
+        generation++
+        backfillCursor = undefined
+        lastTradeId = 0
+        clearTimeout(continuation)
         history = undefined // Rebuild after a gap rather than treating missing volume as zero.
         publish()
         retry = setTimeout(connect, Math.min(30000, 1000 * 2 ** attempt++))
@@ -87,6 +109,7 @@ export function useOrderFlow(now: number, symbol: CoinSymbol = 'BTC') {
       stopped = true
       controller.abort()
       clearTimeout(retry)
+      clearTimeout(continuation)
       clearInterval(recovery)
       clearInterval(watchdog)
       socket.onopen = socket.onmessage = socket.onerror = socket.onclose = null

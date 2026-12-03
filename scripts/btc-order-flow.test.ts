@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { parseTrades, mergeFlow, measureFlow, appendFlow } from '../src/app/btc/orderFlow.ts'
+import { parseTrades, mergeFlow, measureFlow, appendFlow, oldestFlowTrade } from '../src/app/btc/orderFlow.ts'
 
 test('maker sell is buyer initiated and duplicate batches do not inflate volume', () => {
   const rows = parseTrades([{time:new Date(600000).toISOString(), trade_id:1, size:'2', side:'sell'}, {time:new Date(600000).toISOString(), trade_id:2, size:'1', side:'buy'}])
@@ -37,4 +37,27 @@ test('heartbeats keep quiet markets connected while the rolling minute expires',
   const history = appendFlow({since:0,received:360000,trades:[{id:1,time:359000,size:1,buying:true}]},[],420000)
   assert.equal(measureFlow(history,420000,false).live,true)
   assert.equal(measureFlow(history,420000,false).buyers,null)
+})
+
+test('busy-market backfill retains completed pages across multiple request budgets', () => {
+  const now = 600000
+  let history = appendFlow(undefined,[{id:30000,time:now,size:2,buying:true}],now)
+  let cursor: number | undefined
+  for (let pass=0;pass<3;pass++) {
+    for (let page=0;page<12;page++) {
+      const index=pass*12+page+1
+      const batch=[{id:30000-index,time:now-index*10000,size:1,buying:index%2===0}]
+      const oldest=oldestFlowTrade(batch)!
+      if (cursor !== undefined) assert.ok(oldest.id<cursor)
+      cursor=oldest.id
+      history=appendFlow(history,batch,now,oldest.time)
+    }
+    assert.equal(measureFlow(history,now,false).ready,pass===2)
+  }
+  assert.equal(history.trades.length,37)
+  assert.notEqual(measureFlow(history,now,false).buySpeed,null)
+  assert.notEqual(measureFlow(history,now,false).sellSpeed,null)
+})
+test('pagination cursor uses the oldest trade ID even when timestamp ordering differs', () => {
+  assert.equal(oldestFlowTrade([{id:12,time:10,size:1,buying:true},{id:10,time:11,size:1,buying:true}])?.id,10)
 })
