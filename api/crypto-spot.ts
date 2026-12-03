@@ -1,5 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import { coins } from '../src/app/btc/coins'
+// Keep the serverless entry point independent of browser modules and bundler-only imports.
+const symbols = ['BTC', 'ETH', 'SOL', 'XRP', 'DOGE', 'BNB', 'HYPE']
 
 export default async function cryptoSpot(request: IncomingMessage, response: ServerResponse) {
   response.setHeader('Content-Type', 'application/json')
@@ -11,7 +12,7 @@ export default async function cryptoSpot(request: IncomingMessage, response: Ser
   }
   const query = new URL(request.url ?? '/', 'http://local').searchParams
   const symbol = query.get('symbol'), view = query.get('view')
-  if (!coins.some(coin => coin.symbol === symbol) || !['ticker', 'candles', 'trades', 'stats'].includes(view ?? '')) {
+  if (!symbols.includes(symbol ?? '') || !['ticker', 'candles', 'trades', 'stats'].includes(view ?? '')) {
     response.writeHead(400).end('{"error":"Invalid crypto feed"}')
     return
   }
