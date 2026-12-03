@@ -3,9 +3,11 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 // Public market data only. Generate requests from the documented contract so
 // browser cookies, authorization and browser-specific headers stay local.
 const api = 'https://external-api.kalshi.com/trade-api/v2/markets'
-const contract = /^KXBTC15M-[A-Z0-9]+-[0-9]{2}$/
+const contract = /^KX(BTC|ETH|SOL|XRP|DOGE|BNB|HYPE)15M-[A-Z0-9]+-[0-9]{2}$/
 function endpoint(query: URLSearchParams) {
   const view = query.get('view')
+  const symbol = query.get('symbol') ?? 'BTC'
+  if (!['BTC','ETH','SOL','XRP','DOGE','BNB','HYPE'].includes(symbol)) return null
   const ticker = query.get('ticker') ?? ''
   if (view !== 'markets' && !contract.test(ticker)) return null
   if (view === 'book') return new URL(api + '/' + ticker + '/orderbook')
@@ -15,7 +17,7 @@ function endpoint(query: URLSearchParams) {
   let url: URL
   if (view === 'markets') {
     url = new URL(api)
-    url.search = new URLSearchParams({series_ticker:'KXBTC15M',min_close_ts:String(close-1),max_close_ts:String(close+1),limit:'10'}).toString()
+    url.search = new URLSearchParams({series_ticker:`KX${symbol}15M`,min_close_ts:String(close-1),max_close_ts:String(close+1),limit:'10'}).toString()
   } else if (view === 'trades') {
     url = new URL(api + '/trades')
     url.search = new URLSearchParams({ticker,min_ts:String(start),max_ts:String(close),limit:'250'}).toString()
@@ -36,7 +38,7 @@ export default async function kalshi(request: IncomingMessage, response: ServerR
   }
   const target = endpoint(new URL(request.url ?? '/', 'http://local').searchParams)
   if (!target) {
-    response.writeHead(400).end('{"error":"Invalid BTC market request"}')
+    response.writeHead(400).end('{"error":"Invalid crypto market request"}')
     return
   }
   try {
