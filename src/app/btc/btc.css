@@ -350,3 +350,6 @@
  .btc-coin-quote strong { font-size:11px; }
 }
 @media(max-width:700px) { .btc-coin-row { width:225px; } }
+
+.btc-market-unavailable { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:12px 20px; border-top:1px solid #27272d; color:#a3a3ad; font-size:13px; }
+.btc-market-unavailable button { flex-shrink:0; background:#202027; color:#f5f5f7; border:1px solid #34343c; border-radius:8px; padding:8px 12px; cursor:pointer; }

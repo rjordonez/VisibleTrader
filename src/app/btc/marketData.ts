@@ -91,7 +91,7 @@ export async function getPolyMarket(start: number, signal: AbortSignal, symbol: 
   const events = await read<GammaEvent[]>('/api/polymarket/events?slug=' + slug, signal)
   const event = events.find(e => e.slug === slug)
   const market = event?.markets.find(m => !m.closed)
-  if (!market) throw new Error('Window pending')
+  if (!market) return null
   const names: string[] = JSON.parse(market.outcomes)
   const ids: string[] = JSON.parse(market.clobTokenIds)
   const fee = market.feeSchedule
@@ -142,7 +142,7 @@ export async function getKalshi(start: number, signal: AbortSignal, symbol: Coin
   const response = await getResponse('/api/kalshi?view=markets&symbol=' + symbol + '&start=' + start / 1000, signal)
   const data: { markets: KalshiMarket[] } = await response.json()
   const market = data.markets.find(m => m.ticker.startsWith(`KX${symbol}15M-`) && Date.parse(m.open_time) === start && Date.parse(m.close_time) === start + WINDOW_MS)
-  if (!market) throw new Error('Window pending')
+  if (!market) return null
   const time = snapshotTime(response)
   const ask = (price: number | null, size: string): Ask | null => {
     const depth = positive(size)
