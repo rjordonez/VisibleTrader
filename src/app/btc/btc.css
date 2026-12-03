@@ -28,7 +28,7 @@
 .btc-chart-head { padding:14px 18px; border-bottom:1px solid var(--line); }
 .btc-chart-head h2 { font-size:12px; font-weight:550; margin:0 0 5px; }
 .btc-reading { gap:9px; font-size:15px; }
-.btc-signal { padding:2px 8px; border-radius:4px; font-size:14px; font-weight:700; }
+.btc-signal { padding:7px 12px; border-radius:4px; font-size:20px; font-weight:700; }
 .btc-signal.buy,.btc-signal.sell { color:#45f57a; background:#11331c; }
 .btc-signal.wait { color:#e0e5e7; background:#30353a; }
 .btc-canvas-wrap { position:relative; }
@@ -75,3 +75,278 @@
   .btc-mobile-shares { display:block; font-size:10px; }
   .btc-liquidity { gap:14px; justify-content:space-between; }
 }
+
+/* BTC terminal: quiet chrome, large price, chart and signal in one workspace. */
+.btc-page { --surface:#08090b; --line:#222328; --muted:#85858e; --ink:#f4f4f6; --up:#38e88c; --down:#fa657a; max-width:1440px; font-family:Inter,Manrope,system-ui,sans-serif; }
+.btc-title { margin-bottom:24px; }
+.btc-title h1 { display:flex; align-items:center; gap:12px; font-size:25px; font-weight:550; letter-spacing:-.035em; }
+.btc-coin { display:inline-flex; align-items:center; justify-content:center; background:#f7931a; color:white; width:36px; height:36px; border-radius:50%; font-size:27px; }
+.btc-symbol { color:#666770; font-size:16px; font-weight:400; }
+.btc-source { font-size:11px; }
+.btc-stats { grid-template-columns:2fr 1fr .7fr; border:0; padding:0 0 28px; align-items:center; }
+.btc-stats>div:not(:first-child) { border:0; }
+.btc-stats>div:first-child dd { font-size:clamp(34px,5cqw,60px); font-weight:450; letter-spacing:-.055em; line-height:1.3; }
+.btc-stats dd { font-size:24px; font-weight:500; }
+.btc-stats small { display:block; margin-top:5px; }
+.btc-line-picker,.btc-range { background:#141419; border-radius:10px; padding:4px; }
+.btc-page button[aria-pressed=true] { background:#26262e; }
+.btc-chart-section { display:grid; grid-template-columns:minmax(0,1fr) 235px; border-radius:0; border-inline:0; margin:0; }
+.btc-chart-head { grid-column:1/-1; padding:14px 0; background:#0d0d10; }
+.btc-chart-head h2 { margin:0; color:var(--up); font-size:15px; padding-left:18px; }
+.btc-chart-head .btc-range { margin-right:12px; }
+.btc-canvas-wrap { min-width:0; }
+.btc-tv-canvas { height:490px; }
+.btc-signal-panel { border-left:1px solid var(--line); padding:26px 22px; }
+.btc-signal-panel h2 { color:var(--muted); font-size:12px; font-weight:500; margin-bottom:20px; }
+.btc-reading { flex-direction:column; align-items:flex-start; gap:12px; }
+.btc-signal { padding:0; font-size:40px; font-weight:550; letter-spacing:-.04em; }
+.btc-signal.buy { color:var(--up); background:none; }
+.btc-signal.sell { color:var(--down); background:none; }
+.btc-signal.wait { color:#b4b4be; background:none; }
+.btc-reading>span { color:var(--muted); font-size:11px; }
+.btc-signal-meta { border-top:1px solid var(--line); padding-top:18px; margin-top:24px; display:flex; flex-direction:column; gap:7px; font-size:12px; }
+.btc-signal-meta span { color:var(--muted); }
+.btc-signal-meta strong { font-weight:500; color:#d0d0d6; }
+.btc-selected { grid-column:1/-1; }
+.btc-rally-fold { margin-top:20px; }
+@container (max-width:700px) {
+ .btc-chart-section { grid-template-columns:minmax(0,1fr) 160px; }
+ .btc-signal-panel { padding:22px 14px; }
+ .btc-signal { font-size:30px; }
+ .btc-tv-canvas { height:420px; }
+ .btc-stats { grid-template-columns:1.5fr 1fr .7fr; }
+ .btc-stats>div:first-child { grid-column:auto; }
+ .btc-stats>div:first-child dd { font-size:32px; }
+ .btc-stats dd { font-size:19px; }
+}
+@container (max-width:440px) {
+ .btc-stats { grid-template-columns:1fr 1fr; gap:18px; }
+ .btc-stats>div:first-child { grid-column:1/-1; }
+ .btc-chart-section { grid-template-columns:1fr; }
+ .btc-signal-panel { border-left:0; border-top:1px solid var(--line); }
+ .btc-signal-meta { display:none; }
+ .btc-reading { flex-direction:row; align-items:center; justify-content:space-between; }
+ .btc-signal-panel h2 { margin-bottom:10px; }
+}
+
+.btc-page { --up:#13f58a; --down:#ff2675; --ink:#fafafa; }
+.btc-signal.buy,.btc-signal.sell { padding:7px 14px; border-radius:8px; font-size:30px; }
+.btc-signal.buy { color:#032414; background:#13f58a; box-shadow:0 0 24px #13f58a30; }
+.btc-signal.sell { color:#fff; background:#ff2675; box-shadow:0 0 24px #ff267530; }
+
+/* Give candles the full available width on compact dashboard layouts. */
+.btc-tv-canvas { height:540px; }
+@container (max-width:700px) {
+ .btc-chart-section { grid-template-columns:1fr; }
+ .btc-tv-canvas { height:460px; }
+ .btc-signal-panel { border-left:0; border-top:1px solid var(--line); display:flex; align-items:center; padding:18px; }
+ .btc-signal-panel>div { width:100%; }
+ .btc-signal-panel h2 { margin-bottom:10px; }
+ .btc-reading { flex-direction:row; align-items:center; justify-content:space-between; }
+}
+
+/* Keep the market header compact and let the chart own the viewport. */
+.btc-title { margin-bottom:14px; }
+.btc-stats { padding-bottom:16px; }
+.btc-chart-head { padding:9px 0; }
+.btc-tv-canvas { height:max(480px,calc(100dvh - 260px)); }
+@container (max-width:700px) {
+ .btc-tv-canvas { height:max(420px,calc(100dvh - 270px)); }
+ .btc-signal-panel { padding:12px 16px; }
+ .btc-signal-panel>div { display:flex; align-items:center; gap:18px; }
+ .btc-signal-panel h2 { margin:0; }
+ .btc-reading { flex:1; }
+}
+
+/* Full-width market workspace, matching the reference's three-column proportions. */
+.app-main:has(.btc-workspace) { padding:0; }
+.btc-workspace { display:grid; grid-template-columns:230px minmax(0,1fr); min-height:calc(100dvh - 60px); background:#050506; color:#f5f5f7; font-family:Manrope,system-ui,sans-serif; }
+.btc-workspace-main { min-width:0; }
+.btc-workspace .btc-page { max-width:none; }
+.btc-coins { border-right:1px solid #222226; }
+.btc-coin-search { display:flex; align-items:center; gap:9px; background:#131316; border:1px solid #222226; border-radius:9px; margin:18px 12px; padding:11px; color:#777780; }
+.btc-coin-search input { min-width:0; width:100%; background:none; border:0; outline:0; color:#fff; font:inherit; font-size:12px; }
+.btc-coin-tabs { display:flex; gap:17px; padding:0 14px; border-bottom:1px solid #222226; }
+.btc-coin-tabs button { background:none; border:0; border-bottom:2px solid transparent; color:#909099; padding:13px 0; font:inherit; font-size:12px; cursor:pointer; }
+.btc-coin-tabs button[aria-pressed=true] { color:#13f58a; border-color:#13f58a; }
+.btc-coin-row { display:flex; align-items:center; gap:12px; width:100%; padding:19px 14px; background:none; color:#f4f4f7; border:0; border-bottom:1px solid #202024; text-align:left; cursor:pointer; font:inherit; }
+.btc-coin-row:hover { background:#101014; }
+.btc-coin-row[aria-pressed=true] { background:#1b1b20; }
+.btc-token { display:inline-flex; align-items:center; justify-content:center; width:36px; height:36px; border-radius:50%; font-size:25px; flex-shrink:0; }
+.btc-coin-row strong { display:block; font-size:14px; font-weight:600; }
+.btc-coin-row small { display:block; color:#777780; font-size:11px; margin-top:4px; }
+.btc-coin-row .btc-coin-status { margin-left:auto; font-size:10px; }
+.btc-coin-row[aria-pressed=true] .btc-coin-status { color:#13f58a; }
+.btc-workspace .btc-title { padding:24px 26px 0; margin-bottom:20px; }
+.btc-workspace .btc-stats { padding:0 26px 24px; }
+.btc-workspace .btc-stats>div:first-child dd { font-size:clamp(32px,4cqw,58px); }
+.btc-workspace .btc-chart-section { grid-template-columns:minmax(0,1fr) 220px; }
+.btc-workspace .btc-chart-head { grid-column:1; padding:6px 0; align-self:start; }
+.btc-workspace .btc-signal-panel { grid-column:2; grid-row:1/3; border-top:0; border-left:1px solid #222226; padding:30px 22px; display:block; }
+.btc-workspace .btc-signal-panel>div { display:block; }
+.btc-workspace .btc-signal-panel h2 { margin-bottom:22px; }
+.btc-workspace .btc-reading { flex-direction:column; align-items:flex-start; gap:14px; }
+.btc-workspace .btc-tv-canvas { height:max(520px,calc(100dvh - 290px)); }
+.btc-workspace .btc-rally-fold { margin:0; padding:0 24px; }
+.btc-coin-preview header { display:flex; gap:14px; align-items:center; padding:28px; border-bottom:1px solid #222226; }
+.btc-coin-preview h1 { font-size:25px; font-weight:500; }
+.btc-coin-preview h1 small { color:#777780; font-size:16px; }
+.btc-coming-soon { min-height:65vh; display:flex; flex-direction:column; align-items:center; justify-content:center; background-image:linear-gradient(#ffffff04 1px,transparent 1px),linear-gradient(90deg,#ffffff04 1px,transparent 1px); background-size:75px 75px; }
+.btc-coming-soon h2 { font-weight:500; font-size:24px; margin-bottom:0; }
+.btc-coming-soon p { color:#888891; font-size:14px; }
+.btc-coming-soon button { background:#212127; color:#f5f5f7; border:1px solid #3b3b45; border-radius:7px; padding:10px 16px; cursor:pointer; }
+@media(max-width:1200px) { .btc-workspace { grid-template-columns:180px minmax(0,1fr); } .btc-coin-row { gap:8px; padding:16px 10px; } .btc-coin-row .btc-coin-status { display:none; } .btc-coin-tabs { gap:10px; } .btc-workspace .btc-chart-section { grid-template-columns:1fr; } .btc-workspace .btc-signal-panel { grid-column:1; grid-row:auto; border-left:0; border-top:1px solid #222226; padding:18px 24px; } .btc-workspace .btc-reading { flex-direction:row; align-items:center; } }
+@media(max-width:700px) { .btc-workspace { display:block; } .btc-coin-search,.btc-coin-tabs { display:none; } .btc-coin-list { display:flex; overflow:auto; } .btc-coin-row { width:auto; flex-shrink:0; padding:12px; } .btc-coin-row strong { font-size:12px; } .btc-token { width:29px; height:29px; font-size:21px; } .btc-workspace .btc-title { padding:18px 16px 0; } .btc-workspace .btc-stats { padding:0 16px 18px; } }
+.btc-workspace .btc-chart-head { gap:10px; flex-wrap:wrap; }
+.btc-view-tabs { display:flex; gap:18px; padding-left:18px; }
+.btc-view-tabs button { border:0; border-bottom:2px solid transparent; padding:12px 0; background:none; color:#7c7c86; font-size:14px; white-space:nowrap; }
+.btc-page .btc-view-tabs button[aria-pressed=true] { background:none; color:#13f58a; border-color:#13f58a; }
+.btc-chart-style { display:flex; gap:8px; padding-right:14px; }
+.btc-chart-style button { background:none; border:0; color:#6c6c76; padding:6px; }
+.btc-page .btc-chart-style button[aria-pressed=true] { color:#13f58a; background:none; }
+.btc-activity-view { padding:22px; min-height:520px; }
+.btc-activity-view .btc-rally>.btc-range { display:none; }
+.btc-workspace .btc-chart-head>.btc-range { margin-left:auto; }
+
+.btc-price-header { display:flex; align-items:center; gap:18px; padding:30px 28px; min-height:132px; }
+.btc-price-header .btc-coin { width:43px; height:43px; font-size:32px; }
+.btc-price-number { font-size:clamp(38px,5cqw,64px); font-weight:550; letter-spacing:-.055em; line-height:1; }
+.btc-price-number>span { color:#74747e; }
+.btc-workspace .btc-chart-section { grid-template-columns:minmax(0,1fr) 285px; grid-template-rows:max-content 1fr; }
+.btc-workspace .btc-tv-canvas { height:max(570px,calc(100dvh - 255px)); }
+.btc-workspace .btc-signal-panel { padding:28px 20px; }
+.btc-signal-summary { display:flex; gap:14px; align-items:center; padding-bottom:24px; }
+.btc-panel-icon { display:flex; align-items:center; justify-content:center; width:44px; height:44px; border-radius:50%; color:#9999a3; background:#1b1b20; flex-shrink:0; }
+.btc-panel-icon.positive { color:#13f58a; background:#0b2416; }
+.btc-panel-icon.negative { color:#ff2675; background:#2d1119; }
+.btc-workspace .btc-signal { background:none; box-shadow:none; padding:0; border-radius:0; font-size:28px; letter-spacing:-.03em; }
+.btc-workspace .btc-signal.buy { color:#13f58a; }
+.btc-workspace .btc-signal.sell { color:#ff2675; }
+.btc-workspace .btc-reading { gap:8px; }
+.btc-signal-panel>.btc-line-picker { margin-bottom:6px; width:100%; }
+.btc-signal-panel>.btc-line-picker button { flex:1; }
+.btc-panel-row { display:flex; align-items:center; gap:12px; padding:24px 0; border-bottom:1px solid #222226; }
+.btc-panel-row>div { flex:1; }
+.btc-panel-row strong { display:block; font-size:14px; font-weight:600; }
+.btc-panel-row small { display:block; color:#777781; font-size:11px; line-height:1.5; margin-top:5px; }
+.btc-panel-row b { font-size:14px; font-weight:500; }
+.btc-book-caption { color:#85858e; font-size:12px; padding:4px 18px 16px; }
+.btc-book-columns,.btc-depth-row { display:grid; grid-template-columns:1fr 1fr 1fr; text-align:right; gap:12px; padding:10px 22px; font-size:14px; }
+.btc-book-columns { color:#8e8e98; font-size:12px; padding-bottom:18px; }
+.btc-depth-row { position:relative; isolation:isolate; }
+.btc-depth-fill { position:absolute; right:0; top:2px; bottom:2px; z-index:-1; }
+.asks .btc-depth-fill { background:#ff267514; }
+.bids .btc-depth-fill { background:#13f58a12; }
+.asks .btc-depth-row strong { color:#ff2675; }
+.bids .btc-depth-row strong { color:#13f58a; }
+.btc-book-mid { display:flex; justify-content:space-between; align-items:center; padding:23px 22px; border-block:1px solid #222226; margin:10px 0; }
+.btc-book-mid strong { font-size:25px; }
+.btc-book-mid span { font-size:12px; color:#8e8e98; }
+.btc-workspace .btc-activity-view { padding:18px 0; overflow:auto; }
+.btc-activity-view .btc-tape-head { padding:0 20px; }
+.btc-activity-view .btc-trades :is(th,td) { padding:13px 16px; }
+@media(max-width:1350px) {
+ .btc-workspace .btc-chart-section { grid-template-columns:minmax(0,1fr) 220px; }
+ .btc-panel-row { gap:8px; flex-wrap:wrap; }
+ .btc-panel-row b { margin-left:52px; }
+}
+@media(max-width:1050px) {
+ .btc-workspace .btc-chart-section { grid-template-columns:1fr; }
+ .btc-workspace .btc-signal-panel { grid-column:1; grid-row:auto; border-left:0; border-top:1px solid #222226; }
+ .btc-panel-row { flex-wrap:nowrap; }
+ .btc-panel-row b { margin-left:0; }
+}
+.btc-workspace .btc-signal-panel>.btc-panel-row { display:flex; }
+.btc-workspace .btc-signal-panel>.btc-line-picker { display:flex; }
+.btc-workspace .btc-panel-row>div { width:auto; }
+
+.btc-workspace .btc-signal-panel>.btc-order-flow { display: block; width: 100%; }
+.btc-pressure-labels { display:flex; justify-content:space-between; gap:8px; color:#83858d; font-size:12px; }
+.btc-pressure-labels b { font-weight:600; font-size:15px; }
+.btc-pressure-bar { display:flex; height:6px; margin:10px 0; border-radius:6px; overflow:hidden; background:#ff454b; }
+.btc-pressure-bar i { display:block; background:#20d969; border-right:2px solid #050506; transition:width .3s; }
+.btc-pressure-bar.unavailable { background:#23252a; }
+.btc-flow-source { display:block; color:#747780; font-size:10px; }
+.btc-order-flow h3 { margin:28px 0 0; font-size:11px; font-weight:500; text-transform:uppercase; letter-spacing:.09em; color:#747780; }
+.btc-order-flow .btc-panel-row { gap:10px; }
+.btc-order-flow .btc-panel-row strong { font-size:14px; }
+.btc-order-flow .btc-panel-row small { font-size:11px; }
+.btc-order-flow .positive { color:#13f58a; }
+.btc-order-flow .negative { color:#ff2675; }
+.btc-workspace .btc-order-flow .btc-speed-value { margin-left:auto; min-width:42px; flex-shrink:0; text-align:right; }
+.btc-speed-value b { font-size:19px; font-weight:600; }
+.btc-speed-value>span { display:block; height:3px; background:#202126; border-radius:3px; margin-top:9px; overflow:hidden; }
+.btc-speed-value i { display:block; height:100%; background:currentColor; transition:width .3s; }
+
+.btc-workspace .btc-range,.btc-workspace .btc-line-picker { border-radius:12px; }
+.btc-workspace .btc-range button,.btc-workspace .btc-line-picker button { border-radius:9px; }
+.btc-workspace .btc-chart-style button { border-radius:8px; }
+.btc-workspace .btc-chart-style button:hover { background:#1b1b20; }
+.btc-depth-fill { border-radius:5px 0 0 5px; }
+
+.btc-workspace .btc-price-header { flex-wrap:wrap; }
+.btc-workspace .btc-venue-switch { margin-left:auto; display:flex; gap:4px; padding:4px; flex-shrink:0; align-self:center; }
+.btc-workspace .btc-venue-switch button { display:flex; align-items:center; justify-content:center; width:44px; height:44px; padding:8px; }
+.btc-venue-switch img { width:28px; height:28px; border-radius:6px; object-fit:contain; }
+.btc-token,.btc-price-header .btc-coin { object-fit:contain; }
+.btc-coin-tabs button,.btc-view-tabs button { display:inline-flex; align-items:center; justify-content:center; gap:6px; }
+.btc-workspace .btc-coin-tabs { gap:10px; }
+.btc-workspace .btc-coin-tabs button { font-size:11px; }
+@media(max-width:700px) {
+ .btc-workspace .btc-price-header { gap:12px; padding:20px 16px; }
+ .btc-workspace .btc-venue-switch { margin-left:auto; }
+ .btc-workspace .btc-venue-switch button { padding:8px; }
+ .btc-venue-switch button span { display:none; }
+}
+@media(min-width:701px) and (max-width:1200px) {
+ .btc-workspace .btc-coin-tabs { flex-wrap:wrap; padding-inline:10px; gap:6px 10px; }
+}
+.btc-header-stats { display:flex; flex-wrap:wrap; align-items:center; gap:12px 22px; }
+.btc-header-stats>span { display:flex; align-items:center; gap:6px; white-space:nowrap; }
+.btc-header-stats b { font-size:15px; font-weight:600; font-variant-numeric:tabular-nums; }
+.btc-header-stats small { color:#777781; font-size:11px; }
+.btc-header-change.positive { color:#13f58a; }
+.btc-header-change.negative { color:#ff2675; }
+.btc-header-countdown { color:#d6d6dd; }
+.btc-workspace .btc-chart-head>.btc-range { flex-shrink:0; }
+.btc-workspace .btc-chart-head>.btc-range button { padding:7px 9px; }
+.btc-estimate-source { font-size:10px; color:#777781; }
+.btc-history-details { grid-column:1/-1; padding:14px 20px; border-top:1px solid #222226; color:#93939e; font-size:12px; }
+.btc-history-details summary { cursor:pointer; }
+.btc-history-heading { display:flex; justify-content:space-between; align-items:center; margin:16px 0 8px; }
+.btc-history-heading button { border:0; border-radius:6px; background:#222226; color:#eee; padding:6px 10px; cursor:pointer; }
+.btc-history-list { max-height:220px; overflow:auto; }
+.btc-history-list>div { display:flex; gap:20px; padding:9px 0; border-bottom:1px solid #ffffff08; font-variant-numeric:tabular-nums; }
+.btc-history-list>div>span { margin-left:auto; }
+.btc-history-list .over { color:#13f58a; }
+.btc-history-list .under { color:#ff2675; }
+
+/* Transient trade prints float quietly over the upper-left chart. */
+.btc-live-trades { position:absolute; z-index:2; left:22px; top:18px; width:min(225px, calc(100% - 110px)); pointer-events:none; }
+.btc-live-trades-delayed { color:#777c86; font-size:10px; }
+.btc-live-trades-items { position:relative; height:145px; overflow:hidden; }
+.btc-live-trade { position:absolute; left:0; display:flex; align-items:center; gap:6px; height:22px; color:#a6abb4; font-size:11px; white-space:nowrap; transition:top .65s ease,opacity .65s ease; animation:btc-trade-arrive .6s ease-out; text-shadow:0 1px 5px #000; }
+.btc-live-trade.over > svg, .btc-live-trade.over > span { color:#13f58a; }
+.btc-live-trade.under > svg, .btc-live-trade.under > span { color:#ff454f; }
+.btc-live-trade strong { font-size:11px; font-weight:500; color:#bfc3cb; font-variant-numeric:tabular-nums; }
+@keyframes btc-trade-arrive { from { opacity:0; translate:0 -9px; } to { translate:0 0; } }
+@media (prefers-reduced-motion:reduce) { .btc-live-trade { animation:none; transition:none; transform:none !important; } }
+
+.btc-workspace { grid-template-columns:260px minmax(0,1fr); }
+.btc-coin-row { display:grid; grid-template-columns:30px minmax(0,1fr) max-content; gap:9px; padding:19px 12px; }
+.btc-coin-row .btc-token { width:30px; height:30px; }
+.btc-coin-name { min-width:0; }
+.btc-coin-name strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:13px; }
+.btc-coin-quote { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.btc-coin-quote strong { font-size:12px; font-weight:500; }
+.btc-coin-quote small { font-size:11px; }
+.btc-coin-quote .positive { color:#13f58a; }
+.btc-coin-quote .negative { color:#ff2675; }
+@media(max-width:1200px) {
+ .btc-workspace { grid-template-columns:220px minmax(0,1fr); }
+ .btc-coin-row { grid-template-columns:25px minmax(0,1fr) max-content; gap:7px; padding:16px 9px; }
+ .btc-coin-row .btc-token { width:25px; height:25px; }
+ .btc-coin-name strong { font-size:12px; }
+ .btc-coin-quote strong { font-size:11px; }
+}
+@media(max-width:700px) { .btc-coin-row { width:225px; } }

@@ -1,6 +1,10 @@
 {
   "rewrites": [
     {
+      "source": "/api/btc/spot-trades",
+      "destination": "https://api.exchange.coinbase.com/products/BTC-USD/trades"
+    },
+    {
       "source": "/api/market-image/:path*",
       "destination": "https://polymarket-upload.s3.us-east-2.amazonaws.com/:path*"
     },
@@ -19,10 +23,6 @@
     {
       "source": "/api/btc/book",
       "destination": "https://clob.polymarket.com/book"
-    },
-    {
-      "source": "/api/btc/poly-trades",
-      "destination": "https://data-api.polymarket.com/v2/trades"
     },
     {
       "source": "/((?!api/).*)",

@@ -1,7 +1,9 @@
+import type { CoinSymbol } from './coins'
 // Times in this module are Unix milliseconds. Each fetch is scoped to a single
 // quarter-hour so a slow venue rollover can't mix two different contracts.
 export const WINDOW_MS = 15 * 60_000
 export const windowStart = (now: number) => Math.floor(now / WINDOW_MS) * WINDOW_MS
+export type ChartInterval = 1 | 3 | 5 | 15 | 30 | 60
 export type Venue = 'Polymarket' | 'Kalshi'
 export type Point = { time: number; price: number }
 export type Ask = { price: number; size: number; time: number; minimum: number }
@@ -13,7 +15,7 @@ export async function getResponse(url: string, signal: AbortSignal) {
     cache: 'no-store',
     signal: AbortSignal.any([signal, AbortSignal.timeout(6500)]),
   })
-  if (!response.ok) throw new Error('Feed unavailable')
+  if (!response.ok) throw new Error(`Feed unavailable (${response.status})`)
   return response
 }
 
@@ -35,21 +37,40 @@ export function positive(value: unknown): number | null {
   return Number.isFinite(number) && number > 0 ? number : null
 }
 
-export async function getSpot(signal: AbortSignal): Promise<Point> {
-  const data = await read<{price: string; time: string}>('/api/btc/ticker', signal)
+export async function getSpot(signal: AbortSignal, symbol: CoinSymbol = 'BTC'): Promise<Point> {
+  const data = await read<{price: string; time: string}>('/api/crypto-spot?view=ticker&symbol=' + symbol, signal)
   const price = positive(data.price)
   const time = Date.parse(data.time)
   if (!price || !Number.isFinite(time)) throw new Error('Invalid spot price')
   return { price, time }
 }
 
-export async function getCandles(start: number, interval: 1 | 15, signal: AbortSignal) {
-  const from = start - 180 * interval * 60_000
+export function aggregateCandles(bars: Candle[], interval: number, sourceInterval: number, asOf: number): Candle[] {
+  if (interval === sourceInterval) return bars
+  const step = interval * 60_000
+  const groups = new Map<number, Candle[]>()
+  for (const bar of bars) {
+    const time = Math.floor(bar.time / step) * step
+    groups.set(time, [...(groups.get(time) ?? []), bar])
+  }
+  return [...groups].flatMap(([time, rows]) => {
+    // Never turn missing historical data into a complete candle.
+    if (time + step <= asOf && rows.length !== interval / sourceInterval) return []
+    return [{ time, open: rows[0].open, close: rows.at(-1)!.close,
+      high: Math.max(...rows.map(b => b.high)), low: Math.min(...rows.map(b => b.low)),
+      volume: rows.reduce((sum, b) => sum + b.volume, 0) }]
+  })
+}
+
+export async function getCandles(start: number, interval: ChartInterval, signal: AbortSignal, symbol: CoinSymbol = 'BTC') {
+  const step = interval * 60_000
+  const sourceInterval = interval === 3 ? 1 : interval === 30 ? 15 : interval
+  const from = Math.floor(start / step) * step - 90 * step
   // A future end on Coinbase can return cached, zero-volume placeholder bars.
   const requested = Date.now()
   const end = Math.min(start + WINDOW_MS, Math.floor(requested / 5000) * 5000)
-  const query = new URLSearchParams({ start: new Date(from).toISOString(), end: new Date(end).toISOString(), granularity: String(interval * 60) })
-  const response = await getResponse('/api/btc/candles?' + query, signal)
+  const query = new URLSearchParams({ start: new Date(from).toISOString(), end: new Date(end).toISOString(), granularity: String(sourceInterval * 60) })
+  const response = await getResponse('/api/crypto-spot?view=candles&symbol=' + symbol + '&' + query, signal)
   const asOf = Math.min(end, snapshotTime(response))
   const rows: number[][] = await response.json()
   const now = Math.min(asOf, start + WINDOW_MS - 1)
@@ -57,7 +78,7 @@ export async function getCandles(start: number, interval: 1 | 15, signal: AbortS
     && [low, high, open, close].every(positive) && low <= high && volume >= 0)
     .map(([time, low, high, open, close, volume]) => ({ time: time * 1000, low, high, open, close, volume }))
     .sort((a, b) => a.time - b.time)
-  return { bars, asOf }
+  return { bars: aggregateCandles(bars, interval, sourceInterval, asOf), asOf }
 }
 
 type GammaEvent = {
@@ -65,8 +86,8 @@ type GammaEvent = {
   markets: { conditionId: string; closed: boolean; outcomes: string; clobTokenIds: string; feeSchedule?: FeeSchedule }[]
 }
 
-export async function getPolyMarket(start: number, signal: AbortSignal) {
-  const slug = 'btc-updown-15m-' + start / 1000
+export async function getPolyMarket(start: number, signal: AbortSignal, symbol: CoinSymbol = 'BTC') {
+  const slug = symbol.toLowerCase() + '-updown-15m-' + start / 1000
   const events = await read<GammaEvent[]>('/api/polymarket/events?slug=' + slug, signal)
   const event = events.find(e => e.slug === slug)
   const market = event?.markets.find(m => !m.closed)
@@ -117,10 +138,10 @@ interface KalshiMarket {
   yes_bid_dollars: string; yes_ask_dollars: string; yes_bid_size_fp: string; yes_ask_size_fp: string
 }
 
-export async function getKalshi(start: number, signal: AbortSignal) {
-  const response = await getResponse('/api/kalshi?view=markets&start=' + start / 1000, signal)
+export async function getKalshi(start: number, signal: AbortSignal, symbol: CoinSymbol = 'BTC') {
+  const response = await getResponse('/api/kalshi?view=markets&symbol=' + symbol + '&start=' + start / 1000, signal)
   const data: { markets: KalshiMarket[] } = await response.json()
-  const market = data.markets.find(m => m.ticker.startsWith('KXBTC15M-') && Date.parse(m.open_time) === start && Date.parse(m.close_time) === start + WINDOW_MS)
+  const market = data.markets.find(m => m.ticker.startsWith(`KX${symbol}15M-`) && Date.parse(m.open_time) === start && Date.parse(m.close_time) === start + WINDOW_MS)
   if (!market) throw new Error('Window pending')
   const time = snapshotTime(response)
   const ask = (price: number | null, size: string): Ask | null => {

@@ -1,40 +1,48 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ChevronDown } from 'lucide-react'
-import { getCandles, getKalshi, getKalshiBook, getPolyBook, getPolyMarket, getSpot, windowStart, WINDOW_MS } from './marketData'
-import type { Venue } from './marketData'
-import { recordContractReadings, type ContractReading } from './momentum'
+import { ArrowDown, ArrowUp, Clock3, Crosshair, CandlestickChart } from 'lucide-react'
+import { getCandles, getKalshi, getKalshiBook, getPolyMarket, windowStart, WINDOW_MS } from './marketData'
+import type { Venue, ChartInterval } from './marketData'
+import { predictLive } from './livePrediction'
+import { recordSignalChange, loadSignalHistory, saveSignalHistory, type SignalChange } from './signalHistory'
 import { useMarketFeed } from './useMarketFeed'
+import { usePolyStream } from './usePolyStream'
 import { getFills, type Fill } from './rallyData'
 import Rally from './Rally'
+import LiveTradeFeed from './LiveTradeFeed'
+import CoinList from './CoinList'
+import CoinPricesProvider from './CoinPricesProvider'
+import { useCoinPrice } from './coinPrices'
+import { coins, type Coin, type CoinSymbol } from './coins'
 import TradingViewChart from './TradingViewChart'
-import { usd, utc } from './format'
+import { priceUsd, priceEmphasis } from './format'
+import { useOrderFlow } from './useOrderFlow'
+import OrderFlowPanel from './OrderFlowPanel'
 import './btc.css'
 
 const venues: Venue[] = ['Kalshi', 'Polymarket']
 const emptyFills: Fill[] = []
 
-function MarketWindow({ start, now, interval, setInterval, venue, setVenue, rallyOpen, setRallyOpen, signalHistory }: {
-  start: number; now: number; interval: 1 | 15; setInterval: (n: 1 | 15) => void; venue: Venue; setVenue: (v: Venue) => void
-  rallyOpen: boolean; setRallyOpen: (open: boolean) => void
-  signalHistory: Map<number, ContractReading>
+function MarketWindow({ coin, start, now, interval, setInterval, venue, setVenue, flow, signalHistory, onSignal }: {
+  coin: Coin; start: number; now: number; interval: ChartInterval; setInterval: (n: ChartInterval) => void; venue: Venue; setVenue: (v: Venue) => void
+  signalHistory: SignalChange[]; onSignal: (change: SignalChange) => void
+  flow: ReturnType<typeof useOrderFlow>
 }) {
-  const spot = useMarketFeed(getSpot, 4000)
-  const quarters = useMarketFeed(useCallback(async (signal: AbortSignal) => {
-    const snapshot = await getCandles(start, 15, signal)
-    signal.throwIfAborted()
-    return { ...snapshot, readings: recordContractReadings(signalHistory, snapshot.bars, snapshot.asOf, start) }
-  }, [signalHistory, start]), 20_000)
-  const minutes = useMarketFeed(useCallback((signal: AbortSignal) =>
-    interval === 1 ? getCandles(start, 1, signal) : Promise.resolve(null), [interval, start]), 20_000)
-  const candles = interval === 1 ? minutes : quarters
-  const poly = useMarketFeed(useCallback((s: AbortSignal) => venue === 'Polymarket' ? getPolyMarket(start, s) : Promise.resolve(null), [start, venue]), 12_000)
-  const kalshi = useMarketFeed(useCallback((s: AbortSignal) => venue === 'Kalshi' ? getKalshi(start, s) : Promise.resolve(null), [start, venue]), 5000)
-  const upToken = poly.data?.up, ticker = kalshi.data?.ticker
-  const book = useMarketFeed(useCallback((signal: AbortSignal) => venue === 'Kalshi' ? getKalshiBook(ticker, signal) : getPolyBook(upToken, signal), [venue, ticker, upToken]), 5000)
+  const usd = (value: number) => priceUsd(value, coin.precision)
+  const spot = useCoinPrice(coin.symbol)
+  const quarters = useMarketFeed(useCallback((signal: AbortSignal) => getCandles(start, 15, signal, coin.symbol), [start, coin.symbol]), 20_000)
+  const minutes = useMarketFeed(useCallback((signal: AbortSignal) => getCandles(start, 1, signal, coin.symbol), [start, coin.symbol]), 20_000)
+  const otherCandles = useMarketFeed(useCallback((signal: AbortSignal) =>
+    interval !== 15 && interval !== 1 ? getCandles(start, interval, signal, coin.symbol) : Promise.resolve(null), [interval, start, coin.symbol]), 20_000)
+  const candles = interval === 15 ? quarters : interval === 1 ? minutes : otherCandles
+  const poly = useMarketFeed(useCallback((s: AbortSignal) => venue === 'Polymarket' ? getPolyMarket(start, s, coin.symbol) : Promise.resolve(null), [start, venue, coin.symbol]), 12_000)
+  const kalshi = useMarketFeed(useCallback((s: AbortSignal) => venue === 'Kalshi' ? getKalshi(start, s, coin.symbol) : Promise.resolve(null), [start, venue, coin.symbol]), 5000)
+  const ticker = kalshi.data?.ticker
+  const polystream = usePolyStream(venue === 'Polymarket' ? poly.data?.condition : undefined, poly.data?.up, poly.data?.down, start)
+  const polledBook = useMarketFeed(useCallback((signal: AbortSignal) => venue === 'Kalshi' ? getKalshiBook(ticker, signal) : Promise.resolve(null), [venue, ticker]), 5000)
   const market = venue === 'Kalshi' ? ticker : poly.data?.condition
   const tapes = useRef(new Map<string, Map<string, Fill>>())
-  const tape = useMarketFeed(useCallback(async (signal: AbortSignal) => {
-    if (!market) return null
+  const polledTape = useMarketFeed(useCallback(async (signal: AbortSignal) => {
+    if (!market || venue !== 'Kalshi') return null
     const batch = await getFills(venue, market, start, signal)
     const records = tapes.current.get(market) ?? new Map<string, Fill>()
     if (!signal.aborted) {
@@ -43,45 +51,60 @@ function MarketWindow({ start, now, interval, setInterval, venue, setVenue, rall
     }
     return [...records.values()].sort((a, b) => b.time - a.time || b.value - a.value)
   }, [venue, market, start]), 6000)
+  const book = venue === 'Polymarket' ? {data:polystream.book,failed:polystream.failed} : polledBook
+  const tape = venue === 'Polymarket' ? {data:polystream.loaded ? polystream.fills : undefined,failed:polystream.failed} : polledTape
   const fills = tape.data ?? emptyFills
   const line = (venue === 'Kalshi' ? kalshi : poly).data?.line ?? null
   const latest = spot.data && spot.data.time >= start && spot.data.time < start + WINDOW_MS ? spot.data : null
   const live = latest && latest.time >= now - 20_000 && latest.time <= now + 2000 ? latest : null
+  const prediction = predictLive({ now, start, spot: live, target: line, candles: minutes.data,
+    failed: spot.failed || minutes.failed || (venue === 'Kalshi' ? kalshi.failed : poly.failed) })
+  const direction = prediction.direction, validPrediction = prediction.over !== null
+  useEffect(() => {
+    if (validPrediction && live) onSignal({venue, round:start, time:now, price:live.price, direction})
+  }, [validPrediction, live, onSignal, venue, start, now, direction])
+  const displayPrice = latest ? priceEmphasis(latest.price, coin.precision) : null
   const gap = live && line !== null ? live.price - line : null
   const seconds = Math.max(0, Math.ceil((start + WINDOW_MS - now) / 1000))
   const remaining = Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0')
   return <section className="btc-page">
-    <header className="btc-title"><div><h1>Bitcoin Up or Down</h1><p>15-minute market · {utc(start)}–{utc(start + WINDOW_MS)} UTC</p></div>
-      <div className="btc-line-picker" role="group" aria-label="Market venue">{venues.map(v =>
-        <button type="button" key={v} aria-pressed={venue === v} onClick={() => setVenue(v)}>{v}</button>)}</div></header>
-    <dl className="btc-stats">
-      <div><dt>Bitcoin price</dt><dd>{latest ? usd(latest.price) : '—'}</dd><small className={gap ? gap > 0 ? 'btc-rise' : 'btc-fall' : ''}>
-        {gap !== null ? gap === 0 ? 'At target' : usd(Math.abs(gap)) + (gap > 0 ? ' above target' : ' below target') : live ? 'Coinbase spot' : latest ? 'Price delayed' : spot.failed ? 'Price unavailable' : 'Connecting'}</small></div>
-      <div><dt>Price to beat</dt><dd>{line === null ? 'Pending' : usd(line)}</dd><small>{venue} target</small></div>
-      <div><dt>Time left</dt><dd>{remaining}</dd></div>
-    </dl>
-    <TradingViewChart start={start} interval={interval} setInterval={setInterval} candles={candles.data ?? undefined}
-      readings={quarters.data?.readings} signalFailed={quarters.failed} spot={live} line={line} venue={venue} failed={candles.failed} />
-    <details className="btc-rally-fold" open={rallyOpen} onToggle={e => setRallyOpen(e.currentTarget.open)}>
-      <summary><span><strong>Rally</strong><small>Large trades &amp; liquidity</small></span><ChevronDown size={18} aria-hidden="true" /></summary>
-      {rallyOpen && <Rally key={venue} fills={fills} book={book.data} now={now} venue={venue} loaded={!!tape.data} failed={tape.failed} bookFailed={book.failed} />}
-    </details>
+    <header className="btc-price-header"><img className="btc-coin" src={coin.icon} alt={coin.name} width={43} height={43}/><span className="btc-price-number">{displayPrice ? <>{displayPrice.primary}<span>{displayPrice.secondary}</span></> : '—'}</span><div className="btc-header-stats"><span className={'btc-header-change '+(gap !== null && gap < 0 ? 'negative':'positive')}>{gap !== null && gap < 0 ? <ArrowDown size={17}/> : <ArrowUp size={17}/>}<b>{gap === null ? '—' : (gap < 0 ? '−' : '+') + usd(Math.abs(gap))}</b><small>vs target</small></span><span className="btc-header-countdown"><Clock3 size={17}/><b>{remaining}</b><small>left in round</small></span></div><div className="btc-line-picker btc-venue-switch" role="group" aria-label="Market venue">{venues.map(v=><button key={v} aria-label={v} title={v} aria-pressed={venue===v} onClick={()=>setVenue(v)}><img src={v==='Kalshi'?'/icons/kalshi-k.png':'/polymarket.png'} alt="" width={22} height={22}/></button>)}</div></header>
+    <TradingViewChart coin={coin} start={start} interval={interval} setInterval={setInterval} candles={candles.data ?? undefined}
+      tradeFeed={<LiveTradeFeed key={venue + start} fills={fills} now={now} venue={venue} failed={tape.failed}/>}
+      prediction={prediction} signalHistory={signalHistory.filter(item => item.venue === venue)} spot={live} line={line} venue={venue} failed={candles.failed} sidebar={<>
+      <OrderFlowPanel flow={flow} symbol={coin.symbol}/>
+
+      <div className="btc-panel-row"><span className="btc-panel-icon"><Crosshair size={23}/></span><div><strong>Price to beat</strong><small>{venue} target</small></div><b>{line === null ? 'Pending' : usd(line)}</b></div>
+      <div className="btc-panel-row"><span className="btc-panel-icon"><CandlestickChart size={23}/></span><div><strong>This candle</strong><small>{coin.symbol} traded · Coinbase</small></div><b>{candles.data?.bars.at(-1)?.volume.toLocaleString('en-US',{maximumFractionDigits:2}) ?? '—'}</b></div>
+    </>} activity={view => <Rally key={venue + view} initialView={view} fills={fills} book={book.data} now={now} venue={venue} loaded={!!tape.data} failed={tape.failed} bookFailed={book.failed} />} />
   </section>
 }
 
-export default function BtcMarketPage() {
+function AssetIndicator({ coin, venue, setVenue }: { coin: Coin; venue: Venue; setVenue: (venue: Venue) => void }) {
+  const [signalHistory, setSignalHistory] = useState<SignalChange[]>(() => {
+    try { return loadSignalHistory(window.localStorage, Date.now(), coin.symbol) } catch { return [] }
+  })
+  useEffect(() => {
+    try { saveSignalHistory(window.localStorage, signalHistory, coin.symbol) } catch { /* Browser storage disabled. */ }
+  }, [signalHistory, coin.symbol])
+  const onSignal = useCallback((change: SignalChange) => setSignalHistory(previous => recordSignalChange(previous, change)), [])
   const [now, setNow] = useState(Date.now)
-  const [interval, setIntervalMinutes] = useState<1 | 15>(1)
-  const [venue, setVenue] = useState<Venue>('Kalshi')
-  const [rallyOpen, setRallyOpen] = useState(false)
-  const [signalHistory] = useState(() => new Map<number, ContractReading>())
+  const [interval, setIntervalMinutes] = useState<ChartInterval>(15)
   useEffect(() => {
     const update = () => setNow(Date.now())
     const timer = setInterval(update, 1000)
     document.addEventListener('visibilitychange', update)
     return () => { clearInterval(timer); document.removeEventListener('visibilitychange', update) }
   }, [])
+  const flow = useOrderFlow(now, coin.symbol)
   const start = windowStart(now)
-  return <MarketWindow key={start} now={now} start={start} interval={interval} setInterval={setIntervalMinutes} venue={venue} setVenue={setVenue}
-    rallyOpen={rallyOpen} setRallyOpen={setRallyOpen} signalHistory={signalHistory} />
+  return <MarketWindow key={start} coin={coin} now={now} start={start} interval={interval} setInterval={setIntervalMinutes} venue={venue} setVenue={setVenue}
+    flow={flow} signalHistory={signalHistory} onSignal={onSignal} />
+}
+
+export default function BtcMarketPage() {
+  const [selectedCoin, setSelectedCoin] = useState<CoinSymbol>('BTC')
+  const [venue, setVenue] = useState<Venue>('Kalshi')
+  const coin = coins.find(c => c.symbol === selectedCoin)!
+  return <CoinPricesProvider><div className="btc-workspace"><CoinList selected={selectedCoin} onSelect={setSelectedCoin}/><div className="btc-workspace-main"><AssetIndicator key={coin.symbol} coin={coin} venue={venue} setVenue={setVenue}/></div></div></CoinPricesProvider>
 }
