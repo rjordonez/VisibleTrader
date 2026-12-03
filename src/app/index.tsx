@@ -156,7 +156,7 @@ const navItems = [
   { id: 'analyzer',    label: 'AI Analyzer', path: '/analyzer',    Icon: Sparkles },
   { id: 'profits',     label: 'Profits',     path: '/',            Icon: TrendingUp },
   { id: 'feed',        label: 'Feed',        path: '/feed',        Icon: Newspaper },
-  { id: 'btc',         label: 'BTC 15m',     path: '/btc-15m',     Icon: Activity },
+  { id: 'btc',         label: 'Indicators',     path: '/btc-15m',     Icon: Activity },
   { id: 'leaderboard', label: 'Leaderboard', path: '/leaderboard', Icon: Trophy },
 ]
 

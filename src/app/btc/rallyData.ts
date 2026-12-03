@@ -1,4 +1,4 @@
-import { positive, read, WINDOW_MS, type Venue } from './marketData'
+import { positive, read, WINDOW_MS, type Venue } from './marketData.ts'
 
 export type Fill = {
   id: string; time: number; action: 'Buy' | 'Sell'; outcome: 'Up' | 'Down'
@@ -53,7 +53,7 @@ export async function getFills(venue: Venue, market: string, start: number, sign
     }
   } else {
     const query = new URLSearchParams({condition: market, taker_only: 'true', limit: '250'})
-    const { data } = await read<{data: PolyPrint[]}>('/api/btc/poly-trades?' + query, signal)
+    const { data } = await read<{data: PolyPrint[]}>('/api/poly-trades?' + query, signal)
     // A transaction may have multiple fills, including identical legs.
     const occurrences = new Map<string, number>()
     for (const t of data) {
