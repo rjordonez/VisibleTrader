@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowDown, ArrowUp, Clock3, Crosshair, CandlestickChart } from 'lucide-react'
 import { getCandles, getKalshi, getKalshiBook, getPolyMarket, windowStart, WINDOW_MS } from './marketData'
 import type { Venue, ChartInterval } from './marketData'
-import { predictLive, type LivePrediction } from './livePrediction'
+import { isLiveSpot, predictLive, type LivePrediction } from './livePrediction'
 import { recordSignalChange, loadSignalHistory, saveSignalHistory, type SignalChange } from './signalHistory'
 import { useMarketFeed } from './useMarketFeed'
 import { usePolyStream } from './usePolyStream'
@@ -56,7 +56,7 @@ function MarketWindow({ coin, start, now, interval, setInterval, venue, setVenue
   const fills = tape.data ?? emptyFills
   const line = (venue === 'Kalshi' ? kalshi : poly).data?.line ?? null
   const latest = spot.data && spot.data.time >= start && spot.data.time < start + WINDOW_MS ? spot.data : null
-  const live = latest && latest.time >= now - 20_000 && latest.time <= now + 2000 ? latest : null
+  const live = isLiveSpot(latest, now, start) ? latest : null
   const marketMissing = venue === 'Kalshi' && kalshi.data === null && !kalshi.failed
   const prediction: LivePrediction = marketMissing ? {direction:'Wait',over:null,reason:'No Kalshi market this round'} : predictLive({ now, start, spot: live, target: line, candles: minutes.data,
     failed: spot.failed || minutes.failed || (venue === 'Kalshi' ? kalshi.failed : poly.failed) })

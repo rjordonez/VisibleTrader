@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { predictLive } from '../src/app/btc/livePrediction.ts'
+import { isLiveSpot, predictLive } from '../src/app/btc/livePrediction.ts'
 import { WINDOW_MS } from '../src/app/btc/marketData.ts'
 const start = 1800000000000
 function input(left = 24000, price = 59304.02, target = 59318.48) {
@@ -45,4 +45,22 @@ test('open candles do not leak into volatility',()=>{
  const result=predictLive(base)
  base.candles.bars.push({...base.candles.bars.at(-1)!,time:Math.floor(base.now/60000)*60000,close:100})
  assert.deepEqual(predictLive(base),result)
+})
+
+test('exchange clock skew and UI clock ticks do not alternate Under and Wait',()=>{
+ const base = input()
+ for (const ahead of [1980, 2980, 2480, 1980, 5000]) {
+  const spot = {...base.spot, time: base.now + ahead}
+  assert.equal(isLiveSpot(spot, base.now, base.start), true)
+  assert.equal(predictLive({...base, spot}).direction, 'Under')
+ }
+})
+
+test('clock skew tolerance still rejects stale, implausibly future and wrong-round prices',()=>{
+ const base = input()
+ for (const time of [base.now - 15001, base.now + 5001, start - 1, start + WINDOW_MS]) {
+  const spot = {...base.spot, time}
+  assert.equal(isLiveSpot(spot, base.now, start), false)
+  assert.equal(predictLive({...base, spot}).direction, 'Wait')
+ }
 })
