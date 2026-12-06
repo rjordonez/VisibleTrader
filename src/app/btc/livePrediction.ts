@@ -3,6 +3,14 @@ import { WINDOW_MS, type Candle, type Point } from './marketData.ts'
 export type LivePrediction = { direction: 'Over' | 'Under' | 'Wait'; over: number | null; reason: string }
 const wait = (reason: string): LivePrediction => ({ direction: 'Wait', over: null, reason })
 
+// Exchange and device clocks can differ slightly; the UI clock also ticks only
+// once per second. Keep one freshness rule for the header, chart and signal.
+export function isLiveSpot(spot: Point | null, now: number, start: number): spot is Point {
+  return !!spot && Number.isFinite(spot.price) && spot.price > 0 && Number.isFinite(spot.time)
+    && spot.time >= start && spot.time < start + WINDOW_MS
+    && spot.time <= now + 5000 && now - spot.time <= 15_000
+}
+
 // Experimental zero-drift log-price diffusion, not a calibrated settlement model.
 // One-minute squared log returns estimate variance per minute; remaining-time
 // variance scales linearly with time (Brownian scaling). Coinbase is a proxy
@@ -22,7 +30,7 @@ export function predictLive({ now, start, spot, target, candles, failed = false 
   if (now >= end || now < start) return wait('Round ended')
   if (failed) return wait('Data delayed')
   if (target === null || !Number.isFinite(target) || target <= 0) return wait('Awaiting target')
-  if (!spot || !Number.isFinite(spot.price) || spot.price <= 0 || !Number.isFinite(spot.time) || spot.time < start || spot.time > now + 2000 || now - spot.time > 15_000) return wait('Price delayed')
+  if (!isLiveSpot(spot, now, start)) return wait('Price delayed')
   if (!candles || now - candles.asOf > 90_000 || candles.asOf > now + 2000) return wait('Loading volatility')
   const closed = candles.bars.filter(b => b.time + 60_000 <= Math.min(now, candles.asOf)).slice(-31)
   if (closed.length < 31 || now - (closed.at(-1)!.time + 60_000) > 90_000) return wait('Loading volatility')
