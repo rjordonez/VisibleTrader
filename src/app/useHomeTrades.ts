@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { subscribeWhileVisible } from './visibleRealtime'
 import { onTabVisible } from './helpers'
 import type { TickerTrade } from './types'
 
@@ -30,8 +31,10 @@ export function useHomeTrades(tab: 'following' | 'discover', wallets: string[]) 
   useEffect(() => {
     let cancelled = false
     let pending = false
+    let queued = false
     const load = async () => {
-      if (pending) return
+      if (cancelled) return
+      if (pending) { queued = true; return }
       pending = true
       try {
         const watched = JSON.parse(walletKey) as string[]
@@ -39,42 +42,37 @@ export function useHomeTrades(tab: 'following' | 'discover', wallets: string[]) 
           if (!cancelled) setState({ key, trades: [], records: new Map(), error: false, loading: false })
           return
         }
-        // Filter wallets before fetching trades, rather than filtering a small
-        // global ticker window that could omit every followed wallet.
-        const recordsQuery = supabase.from('leaderboard').select('wallet,wallet_name,won,lost,net_profit')
-        const recordResult = await (tab === 'discover'
-          // net_profit alone let a wallet with a poor win rate but one huge
-          // win onto "Discover" (copy reads "profitable tracked traders",
-          // which readers take to mean a good win rate too, not just net
-          // profit) -- fetch a wider net_profit-ranked candidate pool, then
-          // apply the same 60%+ win rate / 10+ resolved bar client-side
-          // (PostgREST can't filter on the computed won/(won+lost) ratio
-          // directly) before taking the top 100.
-          ? recordsQuery.gt('net_profit', 0).order('net_profit', { ascending: false }).order('wallet').limit(400)
-          : recordsQuery.in('wallet', watched))
+        if (tab === 'discover') {
+          const { data, error } = await supabase.from('discover_feed').select('*')
+            .order('ts', { ascending: false }).order('id', { ascending: false }).limit(30)
+          if (error) throw error
+          const trades = (data ?? []) as (TickerTrade & TraderRecord)[]
+          if (!cancelled) setState({ key, trades, records: new Map(trades.map(t => [t.wallet.toLowerCase(), t])), loading: false, error: false })
+          return
+        }
+        const recordResult = await supabase.from('leaderboard').select('wallet,wallet_name,won,lost,net_profit').in('wallet', watched)
         if (recordResult.error) throw recordResult.error
-        const rawRecords = (recordResult.data ?? []) as TraderRecord[]
-        const records = tab === 'discover'
-          ? rawRecords
-              .filter(r => r.won + r.lost >= 10 && r.won / (r.won + r.lost) >= 0.6)
-              .slice(0, 100)
-          : rawRecords
-        const addresses = tab === 'discover' ? records.map(r => r.wallet) : watched
-        const tradeResult = addresses.length === 0 ? { data: [], error: null }
-          : await supabase.from('ticker').select('*').in('wallet', addresses)
-            .order('epoch', { ascending: false }).order('id', { ascending: false }).limit(30)
+        const records = (recordResult.data ?? []) as TraderRecord[]
+        const tradeResult = await supabase.from('ticker').select('*').in('wallet', watched)
+          .order('epoch', { ascending: false }).order('id', { ascending: false }).limit(30)
         if (tradeResult.error) throw tradeResult.error
         if (!cancelled) setState({ key, trades: (tradeResult.data ?? []) as TickerTrade[], records: new Map(records.map(r => [r.wallet.toLowerCase(), r])), loading: false, error: false })
       } catch {
         if (!cancelled) setState(previous => previous.key === key
           ? { ...previous, loading: false, error: true }
           : { key, trades: [], records: new Map(), loading: false, error: true })
-      } finally { pending = false }
+      } finally {
+        pending = false
+        if (queued && !cancelled) { queued = false; void load() }
+      }
     }
     void load()
+    const stop = tab === 'discover' ? subscribeWhileVisible(() =>
+      supabase.channel('discover-feed', { config: { private: true } })
+        .on('broadcast', { event: 'refresh' }, () => void load()), () => void load()) : undefined
     const interval = setInterval(() => { if (document.visibilityState === 'visible') void load() }, 30000)
     const unsubscribe = onTabVisible(() => { void load() })
-    return () => { cancelled = true; clearInterval(interval); unsubscribe() }
+    return () => { cancelled = true; clearInterval(interval); unsubscribe(); stop?.() }
   }, [key, tab, walletKey])
   return state.key === key ? state : loadingState
 }
