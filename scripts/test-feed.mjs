@@ -56,6 +56,11 @@ try {
       if (url.hostname === '127.0.0.1') return route.continue()
       const send = (data, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(data) })
       if (url.hostname !== originHost) return send({})
+      if (url.pathname === '/rest/v1/discover_feed') {
+        assert.equal(url.searchParams.get('order'), 'ts.desc,id.desc')
+        await new Promise(resolve => setTimeout(resolve, 300))
+        return fail ? send({ message: 'Synthetic outage' }, 503) : send(ids.map(id => ({ ...record, ...trade(id) })))
+      }
       if (url.pathname === '/rest/v1/leaderboard') {
         await new Promise(resolve => setTimeout(resolve, followingDelay || 800))
         return fail ? send({ message: 'Synthetic outage' }, 503) : send([record])
@@ -72,6 +77,7 @@ try {
     await page.goto(`http://127.0.0.1:${port}/__feed-regression`)
     await page.getByLabel('Loading trades', { exact: true }).waitFor()
     await page.getByText('Synthetic market 1', { exact: true }).waitFor({ timeout: 10000 })
+    assert.equal(await page.getByLabel('Sort discover feed').inputValue(), 'recent')
     assert.deepEqual(errors, [], 'slow first load does not crash')
 
     await page.getByRole('button', { name: 'Discover', exact: true }).click()
