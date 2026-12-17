@@ -2264,6 +2264,27 @@ MAX_BROADCAST_BATCH_ROWS = 200  # caps flush_dirty_broadcast's payload size — 
 # of failing outright — leftover keys stay dirty and get picked up next flush.
 
 _dirty_lock = threading.Lock()
+_dirty_ticker_wallets = set()
+
+
+def flush_discover(db):
+    # Only signal after commit. A private empty hint lets ticker RLS remain
+    # authoritative and coalesces all eligible trades in this five-second batch.
+    with _dirty_lock:
+        wallets = list(_dirty_ticker_wallets)
+        _dirty_ticker_wallets.clear()
+    if not wallets:
+        return
+    try:
+        db.execute("""select realtime.send('{}'::jsonb, 'refresh', 'discover-feed', true)
+            where exists (select 1 from public.discover_traders where wallet = any(%s))""",
+                   (wallets,))
+    except Exception as exc:
+        # Do not block opportunity delivery. The UI also reconciles via polling.
+        print(f'[discover] refresh failed: {type(exc).__name__}', flush=True)
+
+
+
 _dirty_opportunities = set()  # {(condition_id, outcome)} touched since the last flush
 
 
@@ -2305,6 +2326,7 @@ def flush_dirty_broadcast(db):
         for k in opp_keys:
             _dirty_opportunities.discard(k)
 
+    flush_discover(db)
     if opp_keys:
         placeholders = ','.join(['(%s,%s)'] * len(opp_keys))
         params = [v for pair in opp_keys for v in pair]
@@ -2489,6 +2511,9 @@ def process_trade(db, keyed_token_info, tid, price, size, side, tx_hash, wallet,
                   f'${total_usd:,.0f} from {len(distinct_wallets)} roster wallets (crossed ${t:,} tier)')
 
     db.run_transaction(txn)
+    if needs_ticker and wallet:
+        with _dirty_lock:
+            _dirty_ticker_wallets.add(wallet)
 
 
 def process_trade_timed(*args, **kwargs):

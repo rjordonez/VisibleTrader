@@ -16,7 +16,7 @@ function HomePage({ alerts }: { alerts: ReturnType<typeof useAlerts> }) {
   // Discovery is the landing experience: a new or returning user should
   // immediately see validated trader activity before opting into Following.
   const [tab, setTab] = useState<'following' | 'discover'>('discover')
-  const [sortMode, setSortMode] = useState<'compelling' | 'recent' | 'pnl' | 'winRate' | 'size'>('compelling')
+  const [sortMode, setSortMode] = useState<'compelling' | 'recent' | 'pnl' | 'winRate' | 'size'>('recent')
   const feed = useHomeTrades(tab, alerts.watchedWallets.map(w => w.wallet))
   const liveCount = useLiveTradeCounter()
 
@@ -162,7 +162,7 @@ function HomePage({ alerts }: { alerts: ReturnType<typeof useAlerts> }) {
           )
         })}
       </section>
-      {!feed.loading && feed.trades.length > 0 && <p className="home-feed-footer">Latest {feed.trades.length} trades · Updates every 30 seconds</p>}
+      {!feed.loading && feed.trades.length > 0 && <p className="home-feed-footer">Latest {feed.trades.length} trades · {tab === 'discover' ? 'Live updates' : 'Updates every 30 seconds'}</p>}
     </div>
   )
 }

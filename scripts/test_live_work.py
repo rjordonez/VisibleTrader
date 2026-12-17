@@ -486,6 +486,20 @@ class TradeNoOpTests(unittest.TestCase):
         self.s.record_ticker_trade.assert_called_once()
         self.s.update_ticker_wallet.assert_called_once()
 
+    def test_discover_only_batches_committed_ticker_trades(self):
+        self.db.run_transaction.side_effect = RuntimeError('rollback')
+        with self.assertRaises(RuntimeError):
+            self.trade(ticker=True, side='BUY', size=1000)
+        self.s.flush_discover(self.db)
+        self.db.execute.assert_not_called()
+        self.db.run_transaction.side_effect = lambda fn: fn(self.conn)
+        for _ in range(2):
+            self.trade(ticker=True, side='BUY', size=1000)
+        self.s.flush_discover(self.db)
+        self.s.flush_discover(self.db)
+        self.db.execute.assert_called_once()
+        self.assertEqual(self.db.execute.call_args.args[1], (['wallet'],))
+
     def test_small_untracked_buyer_stages_price_without_transaction(self):
         self.s.tiers_hit[('condition', 'Yes')].add(1000)
         self.s.pending_prices.take(200)
