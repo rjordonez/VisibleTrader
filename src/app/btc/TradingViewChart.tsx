@@ -49,6 +49,8 @@ export default function TradingViewChart({ coin, interval, setInterval, start, c
   const [lineMode, setLineMode] = useState(false)
   const host = useRef<HTMLDivElement>(null)
   const engine = useRef<ReturnType<typeof makeChart> | null>(null)
+  // Bumped whenever the chart is (re)created so effects that touch it re-run against the new instance.
+  const [chartVersion, setChartVersion] = useState(0)
   const liveBar = useRef<Candle | null>(null)
   const bars = candles?.bars ?? emptyBars
   const step = interval * minute
@@ -63,7 +65,10 @@ export default function TradingViewChart({ coin, interval, setInterval, start, c
     if (!host.current) return
     const api = makeChart(host.current, coin.precision)
     engine.current = api
-    return () => { api.chart.remove(); engine.current = null }
+    setChartVersion(v => v + 1)
+    // Clear the ref before removing: React runs this cleanup before the cleanups of the
+    // effects below, and they must not touch a removed chart ("Object is disposed").
+    return () => { engine.current = null; api.chart.remove() }
   }, [coin.precision])
   useEffect(() => {
     const api = engine.current
@@ -74,13 +79,13 @@ export default function TradingViewChart({ coin, interval, setInterval, start, c
     api.fast.setData(studies.map(b => ({ time: stamp(b.time), value: b.fast })))
     api.slow.setData(studies.map(b => ({ time: stamp(b.time), value: b.slow })))
     api.overlay.setMomentum(studies, true)
-  }, [bars, studies])
+  }, [bars, studies, chartVersion])
   useEffect(() => {
     const api = engine.current
     if (!api) return
     api.area.applyOptions({visible:lineMode})
     api.rounded.setVisible(!lineMode)
-  }, [lineMode])
+  }, [lineMode, chartVersion])
   useEffect(() => {
     const api = engine.current
     if (!api) return
@@ -90,8 +95,8 @@ export default function TradingViewChart({ coin, interval, setInterval, start, c
       if (bars.some(b => b.time === time)) setSelectedTime(time)
     }
     api.chart.subscribeClick(select)
-    return () => api.chart.unsubscribeClick(select)
-  }, [bars])
+    return () => { if (engine.current === api) api.chart.unsubscribeClick(select) }
+  }, [bars, chartVersion])
   useEffect(() => { liveBar.current = null }, [interval])
   useEffect(() => {
     const bar = bars.at(-1)
@@ -108,25 +113,25 @@ export default function TradingViewChart({ coin, interval, setInterval, start, c
     engine.current?.overlay.setLiveLabel(bar ? {
       time: bar.time, price: spot?.price ?? bar.close, direction: prediction.direction,
     } : null)
-  }, [bars, spot, prediction.direction])
+  }, [bars, spot, prediction.direction, chartVersion])
   useEffect(() => {
     const api = engine.current
     if (!api) return
     api.overlay.setMarket({ start, venue, line, interval })
-  }, [start, venue, line, interval])
+  }, [start, venue, line, interval, chartVersion])
   useEffect(() => {
     const api = engine.current
     if (!api || line === null) return
     // A price-only annotation never inserts/removes timestamps on venue changes.
     const target = api.candles.createPriceLine({ price: line, color: '#d5af72',
       lineWidth: 1, lineStyle: LineStyle.Dashed, axisLabelVisible: true, title: 'Target' })
-    return () => api.candles.removePriceLine(target)
-  }, [line])
+    return () => { if (engine.current === api) api.candles.removePriceLine(target) }
+  }, [line, chartVersion])
   useEffect(() => {
     if (!ready || latestBarTime === undefined) return
     const end = latestBarTime + 2 * step
     engine.current?.chart.timeScale().setVisibleRange({ from: stamp(end - (interval < 15 ? 24 : 18) * step), to: stamp(end) })
-  }, [ready, latestBarTime, interval, start, step])
+  }, [ready, latestBarTime, interval, start, step, chartVersion])
   return <section className="btc-chart-section" aria-label={coin.name + ' momentum chart'}>
     <header className="btc-chart-head"><div className="btc-view-tabs">{(['Chart','Order book','Trades'] as const).map(v=><button key={v} aria-pressed={view===v} onClick={()=>setView(v)}>{v==='Chart'?<ChartNoAxesCombined size={15}/>:v==='Order book'?<BookOpen size={15}/>:<ArrowLeftRight size={15}/>}<span>{v}</span></button>)}</div>
       <div className="btc-range" role="group" aria-label="Candle interval">{([1, 3, 5, 15, 30, 60] as const).map(n =>
